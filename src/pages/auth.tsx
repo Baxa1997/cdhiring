@@ -150,7 +150,7 @@ export const LoadFailedPage = ({ message, onRetry }: { message: string; onRetry:
   <AuthCard title="Could not load your account" subtitle={message}><div className="flex gap-2"><Button variant="primary" onClick={onRetry}>Try again</Button><SignOut /></div></AuthCard>
 )
 export const NotConfiguredPage = () => (
-  <AuthCard title="Supabase is not connected" subtitle="Copy .env.example to .env.local, fill in the project URL and publishable key, then restart the dev server.">
+  <AuthCard title="Supabase is not connected" subtitle="Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then build again: on Vercel redeploy, on your computer restart the dev server.">
     <p className="text-sm text-muted">The README explains where to find both.</p>
   </AuthCard>
 )

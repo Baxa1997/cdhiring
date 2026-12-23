@@ -38,6 +38,16 @@ In `.env.local` set the URL to `http://127.0.0.1:54321`, the key to the publisha
 
 `db push` does not load `supabase/seed.sql`. Keep it that way in production: it creates a login with a public password.
 
+## Deploy to Vercel
+
+1. In Vercel, choose **Add New → Project** and import this repository. `vercel.json` holds the build and routing settings, so keep the defaults.
+2. Under **Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from Supabase. Leave `VITE_DEMO_LOGIN` out. Never add a secret or `service_role` key: every `VITE_` value is readable in the browser.
+3. Deploy, then set the Vercel address in Supabase as described in step 3 above. Otherwise email links lead to the wrong place. To use preview deployments too, add `https://*-YOUR-TEAM.vercel.app/**` as a redirect URL.
+
+The values are built into the site, so redeploy after changing them. Vercel does not touch the database: run `npx supabase db push` first when an update adds a migration. Preview deployments use the same database as production unless you give them a second Supabase project's values.
+
+## Administration
+
 ### Verify a carrier
 
 New carriers see nothing until you have checked their USDOT and MC numbers with FMCSA. Then run this in the SQL editor:
