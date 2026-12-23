@@ -118,17 +118,17 @@ function Profile({ detail }: { detail: DriverDetail }) {
 
         {d.status === 'open' && (
           <OfferList
-            title="Interested carriers" driverId={d.id} options={detail.interested} unsaved={!!draft} rejectable
+            title="Interested carriers" driver={d} options={detail.interested} unsaved={!!draft} rejectable
             empty={detail.alerted.length ? `Visible to ${detail.alerted.join(', ')}. Carriers that ask for contact details appear here.` : 'No carrier reaches a 90% fit yet.'}
           />
         )}
         {!application && follow !== 'exhausted' && ready && !draft && (
-          <OfferList title="Your dedicated carriers" driverId={d.id} options={detail.dedicated.filter((x) => !detail.interested.some((i) => i.offer.id === x.offer.id))} unsaved={false} empty="No other dedicated carrier is hiring this driver type for these loads." />
+          <OfferList title="Your dedicated carriers" driver={d} options={detail.dedicated.filter((x) => !detail.interested.some((i) => i.offer.id === x.offer.id))} unsaved={false} empty="No other dedicated carrier is hiring this driver type for these loads." />
         )}
-        {d.type && !progress(d).missing.length && (
+        {detail.publicProfile && (
           <Card title="What carriers see">
             <p className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted"><Lock className="size-4 shrink-0" aria-hidden />Name, phone and email stay hidden until you apply.</p>
-            <Rows rows={publicRows(d)} />
+            <Rows rows={publicRows(detail.publicProfile)} />
           </Card>
         )}
         <Confirm
@@ -141,7 +141,7 @@ function Profile({ detail }: { detail: DriverDetail }) {
   )
 }
 
-function OfferList({ title, driverId, options, empty, unsaved, rejectable }: { title: string; driverId: string; options: CarrierOption[]; empty: string; unsaved: boolean; rejectable?: boolean }) {
+function OfferList({ title, driver, options, empty, unsaved, rejectable }: { title: string; driver: Driver; options: CarrierOption[]; empty: string; unsaved: boolean; rejectable?: boolean }) {
   const apply = useAction(applyToOffer, () => toast.success('Submitted. The carrier can see the contact details now.'))
   const reject = useAction(rejectInterest)
   return (
@@ -155,17 +155,17 @@ function OfferList({ title, driverId, options, empty, unsaved, rejectable }: { t
               <Tag tone={evaluation.eligible ? 'green' : 'neutral'}>{evaluation.score}% fit</Tag>
             </div>
             {!evaluation.eligible && missedMusts(evaluation).length > 0 && <p className="mt-2 text-sm text-amber-800">Misses a must-have: {missedMusts(evaluation).join(', ').toLowerCase()}</p>}
-            <details className="mt-2 text-sm"><summary className="w-fit font-medium text-muted hover:text-ink">Compare requirements</summary><div className="mt-2"><ChecksTable evaluation={evaluation} /></div></details>
+            <details className="mt-2 text-sm"><summary className="w-fit font-medium text-muted hover:text-ink">Compare requirements</summary><div className="mt-2"><ChecksTable evaluation={evaluation} driver={driver} offer={offer} /></div></details>
             <div className="mt-3 flex flex-wrap gap-2">
               {canApply ? (
                 <Confirm
                   trigger={<Button size="sm" variant="primary" disabled={unsaved} busy={apply.isPending}>Apply</Button>}
                   title={`Apply to ${carrier.name}?`}
                   description={`Make sure the driver agreed to this carrier. ${carrier.name} gets the name, phone and email for ${CONTACT_DAYS} days, and other carriers stop seeing the profile.`}
-                  action="Driver agreed, apply" onConfirm={() => apply.mutate({ driverId, offerId: offer.id })}
+                  action="Driver agreed, apply" onConfirm={() => apply.mutate({ driverId: driver.id, offerId: offer.id })}
                 />
               ) : <p className="text-sm text-muted">{rejectable ? 'This offer is no longer open.' : `Applying needs a fit above ${DIRECT_APPLY_SCORE}%.`}</p>}
-              {rejectable && <Button size="sm" disabled={reject.isPending} onClick={() => reject.mutate({ driverId, carrierId: carrier.id })}>Reject</Button>}
+              {rejectable && <Button size="sm" disabled={reject.isPending} onClick={() => reject.mutate({ driverId: driver.id, carrierId: carrier.id })}>Reject</Button>}
             </div>
           </li>
         ))}

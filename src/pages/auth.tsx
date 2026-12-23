@@ -3,12 +3,12 @@ import { Truck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import { z } from 'zod'
-import { approveVerificationDemo, login, signup } from '@/api/auth'
+import { login, requestPasswordReset, setPassword, signup } from '@/api/auth'
 import { useAction } from '@/api/hooks'
 import { Button, Choice, Field, Input } from '@/components/ui'
 import { useMe, useSessionActions } from '@/layout/session'
-import { DEMO_EMAIL, DEMO_PASSWORD } from '@/mocks/seed'
 
 function AuthCard({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -27,15 +27,18 @@ function AuthCard({ title, subtitle, children, footer }: { title: string; subtit
 }
 const textLink = 'font-semibold text-ink underline underline-offset-4'
 
+/** Only for databases that hold supabase/seed.sql. */
+const showDemo = import.meta.env.VITE_DEMO_LOGIN === 'true'
+
 const loginSchema = z.object({ email: z.email('Enter a valid email address.'), password: z.string().min(1, 'Enter your password.') })
 
 export function LoginPage() {
   const navigate = useNavigate()
   const { register, handleSubmit, setValue, formState: { errors } } = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
   const signIn = useAction(login, () => void navigate('/'), { quiet: true })
-  const useDemo = () => {
-    setValue('email', DEMO_EMAIL, { shouldValidate: true })
-    setValue('password', DEMO_PASSWORD, { shouldValidate: true })
+  const fillDemo = () => {
+    setValue('email', 'demo@example.com', { shouldValidate: true })
+    setValue('password', 'demo1234', { shouldValidate: true })
   }
   return (
     <AuthCard title="Sign in" subtitle="Manage drivers, matches and hiring in one place." footer={<>New here? <Link className={textLink} to="/signup">Create an account</Link></>}>
@@ -43,11 +46,12 @@ export function LoginPage() {
         <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" placeholder="you@company.com" aria-invalid={!!errors.email} {...register('email')} /></Field>
         <Field label="Password" error={errors.password?.message ?? signIn.error?.message}><Input type="password" autoComplete="current-password" aria-invalid={!!errors.password} {...register('password')} /></Field>
         <Button type="submit" variant="primary" className="w-full" busy={signIn.isPending}>Sign in</Button>
+        <p className="text-center text-sm"><Link className={textLink} to="/forgot-password">Forgot password?</Link></p>
       </form>
-      <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-line bg-canvas py-3 pr-3 pl-4 text-sm">
+      {showDemo && <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-line bg-canvas py-3 pr-3 pl-4 text-sm">
         <span><strong className="font-semibold">Demo account</strong><br /><span className="text-muted">Recruiter and carrier workspaces</span></span>
-        <Button size="sm" onClick={useDemo}>Fill in</Button>
-      </div>
+        <Button size="sm" onClick={fillDemo}>Fill in</Button>
+      </div>}
     </AuthCard>
   )
 }
@@ -74,7 +78,8 @@ export function SignupPage() {
     defaultValues: { kind: 'recruiter' as 'recruiter' | 'carrier', name: '', company: '', email: '', password: '', usdot: '', mc: '' },
   })
   const kind = useWatch({ control, name: 'kind' })
-  const create = useAction(signup, () => void navigate('/'))
+  const create = useAction(signup, ({ confirmEmail }) => { if (!confirmEmail) void navigate('/') })
+  if (create.data?.confirmEmail) return <AuthCard title="Check your email" subtitle={`We sent a link to ${create.variables.email}. Open it to finish creating your account.`}><Link className={textLink} to="/login">Back to sign in</Link></AuthCard>
   return (
     <AuthCard title="Create an account" subtitle="Choose how you use cdlhiring.ai." footer={<>Already have an account? <Link className={textLink} to="/login">Sign in</Link></>}>
       <form noValidate className="space-y-4" onSubmit={handleSubmit((v) => create.mutate(v))}>
@@ -88,23 +93,64 @@ export function SignupPage() {
           </div>
         )}
         <Field label="Work email" error={errors.email?.message}><Input type="email" autoComplete="email" {...register('email')} /></Field>
-        <Field label="Password" error={errors.password?.message} hint="Demo version: accounts are stored in this browser only. Do not use a real password."><Input type="password" autoComplete="new-password" {...register('password')} /></Field>
+        <Field label="Password" error={errors.password?.message} hint="At least 8 characters."><Input type="password" autoComplete="new-password" {...register('password')} /></Field>
         <Button type="submit" variant="primary" className="w-full" busy={create.isPending}>{kind === 'carrier' ? 'Send for verification' : 'Create account'}</Button>
       </form>
     </AuthCard>
   )
 }
 
-export function VerificationPage() {
-  const { workspace } = useMe()
-  const { signOut } = useSessionActions()
-  const approve = useAction(approveVerificationDemo)
+const emailSchema = loginSchema.pick({ email: true })
+export function ForgotPasswordPage() {
+  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(emailSchema), defaultValues: { email: '' } })
+  const send = useAction(requestPasswordReset)
+  const back = <Link className={textLink} to="/login">Back to sign in</Link>
+  if (send.isSuccess) return <AuthCard title="Check your email" subtitle={`If ${send.variables} has an account, a link to set a new password is on its way.`}>{back}</AuthCard>
   return (
-    <AuthCard title="Verification pending" subtitle={`We are checking the USDOT and MC numbers of ${workspace.name}. Driver profiles stay hidden until this is done.`}>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" busy={approve.isPending} onClick={() => approve.mutate(undefined)}>Demo: approve</Button>
-        <Button onClick={() => signOut.mutate(undefined)}>Sign out</Button>
-      </div>
+    <AuthCard title="Reset your password" subtitle="We will email you a link to set a new one." footer={back}>
+      <form noValidate className="space-y-4" onSubmit={handleSubmit((v) => send.mutate(v.email))}>
+        <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" {...register('email')} /></Field>
+        <Button type="submit" variant="primary" className="w-full" busy={send.isPending}>Send link</Button>
+      </form>
     </AuthCard>
   )
 }
+
+const passwordSchema = z.object({ password: z.string().min(8, 'Use at least 8 characters.') })
+export function NewPasswordPage() {
+  const navigate = useNavigate()
+  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(passwordSchema), defaultValues: { password: '' } })
+  const save = useAction(setPassword, () => { toast.success('Password changed.'); void navigate('/', { replace: true }) })
+  return (
+    <AuthCard title="Set a new password" subtitle="You stay signed in on this device.">
+      <form noValidate className="space-y-4" onSubmit={handleSubmit((v) => save.mutate(v.password))}>
+        <Field label="New password" error={errors.password?.message}><Input type="password" autoComplete="new-password" {...register('password')} /></Field>
+        <Button type="submit" variant="primary" className="w-full" busy={save.isPending}>Save password</Button>
+      </form>
+    </AuthCard>
+  )
+}
+
+const SignOut = () => {
+  const { signOut } = useSessionActions()
+  return <Button onClick={() => signOut.mutate(undefined)}>Sign out</Button>
+}
+
+export function VerificationPage() {
+  const { workspace } = useMe()
+  return (
+    <AuthCard title="Verification pending" subtitle={`We are checking the USDOT and MC numbers of ${workspace.name}. Driver profiles stay hidden until this is done.`}>
+      <SignOut />
+    </AuthCard>
+  )
+}
+export const NoWorkspacePage = () => <AuthCard title="No company yet" subtitle="Your account is not part of a company. Ask your administrator to add you."><SignOut /></AuthCard>
+
+export const LoadFailedPage = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
+  <AuthCard title="Could not load your account" subtitle={message}><div className="flex gap-2"><Button variant="primary" onClick={onRetry}>Try again</Button><SignOut /></div></AuthCard>
+)
+export const NotConfiguredPage = () => (
+  <AuthCard title="Supabase is not connected" subtitle="Copy .env.example to .env.local, fill in the project URL and publishable key, then restart the dev server.">
+    <p className="text-sm text-muted">The README explains where to find both.</p>
+  </AuthCard>
+)

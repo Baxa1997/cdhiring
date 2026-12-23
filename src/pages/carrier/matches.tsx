@@ -7,7 +7,8 @@ import { useAction } from '@/api/hooks'
 import { ChecksTable } from '@/components/checks-table'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, DriverId, Empty, Pill, Rows, Tag } from '@/components/ui'
-import { isHiring } from '@/domain/matching'
+import { driverIds, publicRows, typeInfo } from '@/domain/driver'
+import { CHECK_LABEL, isHiring, matchLine } from '@/domain/matching'
 import type { Offer } from '@/domain/types'
 import { Page } from '@/layout/app-layout'
 import { cn } from '@/lib/cn'
@@ -42,13 +43,14 @@ function OfferMatches({ offer }: { offer: Offer }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const select = (driverId: string) => {
     setSelectedId(driverId)
-    void logProfileView({ driverId, offerId: offer.id })
+    // A failed log entry must not block the page.
+    logProfileView({ driverId, offerId: offer.id }).catch(() => {})
   }
   if (!isHiring(offer)) return <Card><Empty icon={Sparkles} title="This offer is not hiring">Turn it on and set the number of openings in Offers to receive matches.</Empty></Card>
   return (
     <QueryView query={query}>
       {({ matches, screened, blocked }) => {
-        const selected = matches.find((m) => m.driverId === selectedId)
+        const selected = matches.find((m) => m.driver.id === selectedId)
         return (
           <div className="grid items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
             <div className="space-y-5">
@@ -56,10 +58,10 @@ function OfferMatches({ offer }: { offer: Offer }) {
               {matches.length > 0 && (
                 <ul className="rounded-2xl border border-line bg-panel p-2">
                   {matches.map((m) => (
-                    <li key={m.driverId}>
-                      <button type="button" aria-pressed={m === selected} onClick={() => select(m.driverId)} className={cn('w-full rounded-xl px-3 py-3 text-left', m === selected ? 'bg-active' : 'hover:bg-hover')}>
-                        <span className="flex items-center justify-between gap-2"><DriverId>{m.displayId}</DriverId><span className="text-sm font-semibold">{m.evaluation.score}% fit</span></span>
-                        <span className="mt-1 block text-sm">{m.line}</span>
+                    <li key={m.driver.id}>
+                      <button type="button" aria-pressed={m === selected} onClick={() => select(m.driver.id)} className={cn('w-full rounded-xl px-3 py-3 text-left', m === selected ? 'bg-active' : 'hover:bg-hover')}>
+                        <span className="flex items-center justify-between gap-2"><DriverId>{driverIds(m.driver)}</DriverId><span className="text-sm font-semibold">{m.evaluation.score}% fit</span></span>
+                        <span className="mt-1 block text-sm">{matchLine(m.driver)}</span>
                         {m.requested && <Tag tone="amber" className="mt-2">Contact requested</Tag>}
                       </button>
                     </li>
@@ -69,12 +71,12 @@ function OfferMatches({ offer }: { offer: Offer }) {
               {blocked.length > 0 && (
                 <Card title="Why others were screened out">
                   <p className="-mt-3 mb-4 text-sm text-muted">Counts only. Those profiles stay hidden.</p>
-                  <Rows rows={blocked.map((b) => ({ label: b.reason, value: b.count }))} />
+                  <Rows rows={blocked.map((b) => ({ label: b.key === 'preferences' ? 'Too few preferences met' : CHECK_LABEL[b.key], value: b.count }))} />
                 </Card>
               )}
             </div>
             {selected
-              ? <MatchDetail match={selected} offerId={offer.id} />
+              ? <MatchDetail match={selected} offer={offer} />
               : <Card><Empty icon={Sparkles} title={matches.length ? 'Choose a driver' : 'No match yet'}>{matches.length ? 'See how the profile compares with your requirements.' : 'New drivers appear here as soon as they fit. Changing a must-have to preferred widens the search.'}</Empty></Card>}
           </div>
         )
@@ -83,23 +85,23 @@ function OfferMatches({ offer }: { offer: Offer }) {
   )
 }
 
-function MatchDetail({ match: m, offerId }: { match: Match; offerId: string }) {
+function MatchDetail({ match: m, offer }: { match: Match; offer: Offer }) {
   const answer = useAction(answerMatch, (_, { state }) => toast.success(state === 'interested' ? 'Request sent to the recruiter.' : 'Removed from your matches.'))
-  const missed = m.evaluation.checks.filter((c) => !c.pass).map((c) => c.label.toLowerCase())
+  const missed = m.evaluation.checks.filter((c) => !c.pass).map((c) => CHECK_LABEL[c.key].toLowerCase())
   return (
     <div className="space-y-5">
-      <Card title={m.typeLabel} action={<Tag tone="green">{m.evaluation.score}% fit</Tag>}>
+      <Card title={typeInfo(m.driver.type!).label} action={<Tag tone="green">{m.evaluation.score}% fit</Tag>}>
         <p className="mb-4">Meets every must-have.{missed.length ? ` Check before you call: ${missed.join(', ')}.` : ' Meets every preference too.'}</p>
-        <ChecksTable evaluation={m.evaluation} />
+        <ChecksTable evaluation={m.evaluation} driver={m.driver} offer={offer} />
       </Card>
       <Card title="Contact">
         <p className="-mt-2 mb-4 flex items-center gap-2 text-muted"><Lock className="size-4 shrink-0" aria-hidden />{m.requested ? 'Waiting for the recruiter to confirm with the driver.' : 'Name, phone and email are locked until the driver agrees.'}</p>
         <div className="flex flex-wrap gap-2">
-          {!m.requested && <Button variant="primary" busy={answer.isPending} onClick={() => answer.mutate({ driverId: m.driverId, offerId, state: 'interested' })}>Request contact</Button>}
-          <Button disabled={answer.isPending} onClick={() => answer.mutate({ driverId: m.driverId, offerId, state: 'passed' })}>Not a fit</Button>
+          {!m.requested && <Button variant="primary" busy={answer.isPending} onClick={() => answer.mutate({ driverId: m.driver.id, offerId: offer.id, state: 'interested' })}>Request contact</Button>}
+          <Button disabled={answer.isPending} onClick={() => answer.mutate({ driverId: m.driver.id, offerId: offer.id, state: 'passed' })}>Not a fit</Button>
         </div>
       </Card>
-      <Card title="Anonymous profile"><Rows rows={m.rows} /></Card>
+      <Card title="Anonymous profile"><Rows rows={publicRows(m.driver)} /></Card>
     </div>
   )
 }

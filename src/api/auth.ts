@@ -1,45 +1,31 @@
-import { ApiError, readDb, readSession, request, resetDb, writeDb, writeSession } from '@/mocks/db'
-import type { CarrierWorkspace, RecruiterWorkspace, User, Workspace } from '@/domain/types'
+import type { CarrierWorkspace, User, Workspace } from '@/domain/types'
+import { call, callWorkspace, getWorkspaceId, setWorkspaceId, supabase } from './client'
 
 export interface Me {
   user: User
-  workspace: Workspace
-  workspaces: { id: string; name: string; kind: Workspace['kind'] }[]
+  /** Null for an account that belongs to no company yet. */
+  workspace: Workspace | null
+  workspaces: Workspace[]
 }
 
-/** The signed-in user and current workspace, or null. */
-function current(): Me | null {
-  const session = readSession()
-  const db = readDb()
-  const record = db.users.find((u) => u.id === session?.userId)
-  if (!record || !session || !record.workspaceIds.includes(session.workspaceId)) return null
-  const mine = db.workspaces.filter((w) => record.workspaceIds.includes(w.id))
-  const workspace = mine.find((w) => w.id === session.workspaceId)
-  if (!workspace) return null
-  const { password: _password, ...user } = record
-  return { user, workspace, workspaces: mine.map(({ id, name, kind }) => ({ id, name, kind })) }
+export async function getMe(): Promise<Me | null> {
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) return null
+  const me = await call<{ user: User; workspaces: Workspace[] } | null>('me')
+  if (!me) {
+    // The account was deleted while this browser was still signed in.
+    await supabase.auth.signOut({ scope: 'local' })
+    return null
+  }
+  const workspace = me.workspaces.find((w) => w.id === getWorkspaceId()) ?? me.workspaces[0] ?? null
+  setWorkspaceId(workspace?.id ?? null)
+  return { ...me, workspace }
 }
 
-export function requireRecruiter(): RecruiterWorkspace {
-  const w = current()?.workspace
-  if (w?.kind !== 'recruiter') throw new ApiError('Sign in to a recruiter workspace first.')
-  return w
+export async function login({ email, password }: { email: string; password: string }) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+  if (error) throw new Error(error.code === 'invalid_credentials' ? 'Email or password is incorrect.' : error.message)
 }
-export function requireCarrier(): CarrierWorkspace {
-  const w = current()?.workspace
-  if (w?.kind !== 'carrier') throw new ApiError('Sign in to a carrier workspace first.')
-  if (!w.verified) throw new ApiError('Your company is not verified yet.')
-  return w
-}
-
-export const getMe = () => request(current)
-
-export const login = (input: { email: string; password: string }) =>
-  request(() => {
-    const user = readDb().users.find((u) => u.email === input.email.trim().toLowerCase())
-    if (!user || user.password !== input.password) throw new ApiError('Email or password is incorrect.')
-    writeSession({ userId: user.id, workspaceId: user.workspaceIds[0] })
-  })
 
 export interface SignupInput {
   kind: Workspace['kind']
@@ -50,54 +36,30 @@ export interface SignupInput {
   usdot: string
   mc: string
 }
-export const signup = (input: SignupInput) =>
-  request(() =>
-    writeDb((db) => {
-      const email = input.email.trim().toLowerCase()
-      if (db.users.some((u) => u.email === email)) throw new ApiError('An account with this email already exists.')
-      const n = db.nextId++
-      const workspace: Workspace = input.kind === 'recruiter'
-        ? { kind: 'recruiter', id: `ws-${n}`, name: input.company }
-        : {
-            kind: 'carrier', id: `ws-${n}`, name: input.company, usdot: input.usdot, mc: input.mc, verified: false, base: '',
-            contact: { name: input.name, role: '', phone: '', email }, telegram: '', whatsapp: '', lease: null,
-          }
-      db.workspaces.push(workspace)
-      db.users.push({ id: `user-${n}`, name: input.name, email, password: input.password, workspaceIds: [workspace.id] })
-      writeSession({ userId: `user-${n}`, workspaceId: workspace.id })
-    }),
-  )
+/** The database creates the company from the metadata. */
+export async function signup({ email, password, ...metadata }: SignupInput): Promise<{ confirmEmail: boolean }> {
+  const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: metadata, emailRedirectTo: window.location.origin } })
+  if (error) throw new Error(error.code === 'user_already_exists' ? 'An account with this email already exists.' : error.message)
+  return { confirmEmail: !data.session }
+}
 
-export const logout = () => request(() => writeSession(null))
+export async function requestPasswordReset(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/new-password` })
+  if (error) throw new Error(error.message)
+}
+export async function setPassword(password: string) {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw new Error(error.message)
+}
 
-export const switchWorkspace = (workspaceId: string) =>
-  request(() => {
-    const me = current()
-    if (!me?.user.workspaceIds.includes(workspaceId)) throw new ApiError('You are not a member of this workspace.')
-    writeSession({ userId: me.user.id, workspaceId })
-  })
+export async function logout() {
+  await supabase.auth.signOut({ scope: 'local' })
+  setWorkspaceId(null)
+}
 
-/** Demo only. The real check compares USDOT and MC numbers with the FMCSA registry. */
-export const approveVerificationDemo = () =>
-  request(() =>
-    writeDb((db) => {
-      const w = db.workspaces.find((x) => x.id === current()?.workspace.id)
-      if (w?.kind === 'carrier') w.verified = true
-    }),
-  )
+export async function switchWorkspace(id: string) {
+  setWorkspaceId(id)
+}
 
 export type WorkspacePatch = Pick<Workspace, 'name'> & Partial<Pick<CarrierWorkspace, 'base' | 'contact' | 'telegram' | 'whatsapp'>>
-export const updateWorkspace = (patch: WorkspacePatch) =>
-  request(() =>
-    writeDb((db) => {
-      const w = db.workspaces.find((x) => x.id === current()?.workspace.id)
-      if (!w) throw new ApiError('Sign in first.')
-      Object.assign(w, w.kind === 'recruiter' ? { name: patch.name } : patch)
-    }),
-  )
-
-export const resetDemoData = () =>
-  request(() => {
-    resetDb()
-    writeSession(null)
-  })
+export const updateWorkspace = (patch: WorkspacePatch) => callWorkspace<void>('update_workspace', { p_patch: patch })

@@ -65,7 +65,6 @@ export interface Driver {
   id: string
   /** ID of the second driver of a team. */
   coDriverId: string | null
-  recruiterId: string
   type: DriverType | null
   people: Person[]
   profile: Profile
@@ -77,8 +76,10 @@ export interface Driver {
   /** Unsuccessful call attempts, and the day of the last one. */
   missedCalls: number
   lastMissedOn: string | null
-  createdOn: string
 }
+
+/** A driver without contact details. The database blanks name, phone and email. */
+export type AnonymousDriver = Pick<Driver, 'id' | 'coDriverId' | 'type' | 'people' | 'profile'>
 
 export type Level = 'must' | 'pref' | 'off'
 export const LEVELS: { id: Level; label: string }[] = [
@@ -93,9 +94,17 @@ export const REQUIREMENT_KEYS = [
 ] as const
 export type RequirementKey = (typeof REQUIREMENT_KEYS)[number]
 
+export type CheckKey = 'type' | 'class' | RequirementKey
+/** The database's verdict on one driver and one offer. */
+export interface Evaluation {
+  checks: { key: CheckKey; must: boolean; pass: boolean }[]
+  /** Every must-have is met, and enough preferences. */
+  eligible: boolean
+  score: number
+}
+
 export interface Offer {
   id: string
-  carrierId: string
   title: string
   active: boolean
   openings: number
@@ -142,20 +151,9 @@ export interface CarrierWorkspace {
 }
 export type Workspace = RecruiterWorkspace | CarrierWorkspace
 
-/** A carrier's answer to a matching anonymous profile. */
-export interface Interest {
-  driverId: string
-  carrierId: string
-  offerId: string
-  state: 'interested' | 'passed' | 'rejected'
-  on: string
-}
-
 /** A driver put forward to one carrier, with contact details unlocked. */
 export interface Application {
   driverId: string
-  carrierId: string
-  offerId: string
   stage: number
   updatedBy: string
   declined: boolean
@@ -164,21 +162,8 @@ export interface Application {
   hiredOn: string | null
 }
 
-export interface Partnership {
-  recruiterId: string
-  carrierId: string
-  state: 'pending' | 'active'
-}
-
-export interface LogEntry {
-  carrierId: string
-  at: string
-  text: string
-}
-
 export interface User {
   id: string
   name: string
   email: string
-  workspaceIds: string[]
 }

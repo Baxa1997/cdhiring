@@ -4,25 +4,17 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { updateWorkspace } from '@/api/auth'
 import { useAction } from '@/api/hooks'
-import { Button, Card, Confirm, Field, Input, Rows } from '@/components/ui'
+import { Button, Card, Field, Input, Rows } from '@/components/ui'
 import type { CarrierWorkspace, RecruiterWorkspace } from '@/domain/types'
 import { Page } from '@/layout/app-layout'
-import { useMe, useSessionActions } from '@/layout/session'
+import { useMe } from '@/layout/session'
 
 export function SettingsPage() {
   const { user, workspace } = useMe()
-  const { reset } = useSessionActions()
   return (
     <Page title="Settings" narrow>
       {workspace.kind === 'carrier' ? <CarrierForm workspace={workspace} /> : <RecruiterForm workspace={workspace} />}
       <Card title="Your account"><Rows rows={[{ label: 'Name', value: user.name }, { label: 'Email', value: user.email }]} /></Card>
-      <Card title="Demo data">
-        <p className="-mt-3 mb-4 text-sm text-muted">This version keeps everything in your browser. Resetting restores the sample drivers and carriers.</p>
-        <Confirm
-          trigger={<Button variant="danger" busy={reset.isPending}>Reset demo data</Button>} title="Reset everything?" action="Reset" danger
-          description="All changes and accounts created in this browser are removed, and you are signed out." onConfirm={() => reset.mutate(undefined)}
-        />
-      </Card>
     </Page>
   )
 }

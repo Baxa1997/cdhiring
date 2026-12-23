@@ -1,28 +1,39 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { getMe, logout, resetDemoData, switchWorkspace } from '@/api/auth'
-import { useAction } from '@/api/hooks'
+import { toast } from 'sonner'
+import { getMe, logout, switchWorkspace, type Me } from '@/api/auth'
+import type { Workspace } from '@/domain/types'
 
-export const useSession = () => useQuery({ queryKey: ['me'], queryFn: getMe, staleTime: Infinity })
+export const useSession = () => useQuery({ queryKey: ['me'], queryFn: getMe, staleTime: Infinity, refetchInterval: false })
 
 /** For components inside the signed-in area. */
-export function useMe() {
+export function useMe(): Me & { workspace: Workspace } {
   const me = useSession().data
-  if (!me) throw new Error('useMe needs a signed-in user')
-  return me
+  if (!me?.workspace) throw new Error('useMe needs a signed-in user with a workspace')
+  return { ...me, workspace: me.workspace }
 }
 
-/** Session changes drop all cached data, so nothing leaks from one workspace to another. */
+/**
+ * Session changes drop all cached data in the same step that shows the new session,
+ * so nothing carries over from one workspace to another.
+ */
 export function useSessionActions() {
   const client = useQueryClient()
   const navigate = useNavigate()
-  const restart = (path: string) => async () => {
-    await navigate(path)
-    client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
-  }
+  const change = <In,>(action: (input: In) => Promise<void>, path: string) => ({
+    mutationFn: async (input: In) => {
+      await action(input)
+      return getMe()
+    },
+    onSuccess: async (me: Me | null) => {
+      await navigate(path)
+      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+      client.setQueryData(['me'], me)
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
   return {
-    switchTo: useAction(switchWorkspace, restart('/')),
-    signOut: useAction(logout, restart('/login')),
-    reset: useAction(resetDemoData, restart('/login')),
+    switchTo: useMutation(change(switchWorkspace, '/')),
+    signOut: useMutation(change(logout, '/login')),
   }
 }

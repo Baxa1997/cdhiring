@@ -2,20 +2,61 @@
 
 Workspace for hiring CDL truck drivers. Recruiters collect and qualify drivers, carriers describe who they need, and both follow the hiring process on one board.
 
-## Run
+## Run locally
+
+Needs Node 22 and Docker. This starts Supabase on your computer with sample data:
 
 ```bash
 npm install
+npx supabase start
+cp .env.example .env.local
 npm run dev
 ```
 
-Sign in with **Demo account → Fill in** on the login page (`demo@example.com` / `demo1234`). The workspace menu in the sidebar switches between the recruiter and six carriers, so you can play both sides.
+In `.env.local` set the URL to `http://127.0.0.1:54321`, the key to the publishable key that `npx supabase status` prints, and `VITE_DEMO_LOGIN=true`. Then sign in with **Demo account → Fill in**. The workspace menu in the sidebar switches between the recruiter and six carriers, so you can play both sides. Emails, such as password resets, arrive at http://127.0.0.1:54324.
 
-`npm test`, `npm run lint` and `npm run build` check the project.
+| Command | Checks |
+| --- | --- |
+| `npm test` | Form rules and sheet import |
+| `npm run test:db` | Access rules, matching and hiring against the local database. **Resets its sample data.** |
+| `npm run lint`, `npm run build` | Code style, types and the production build |
+
+## Connect a hosted Supabase project
+
+1. Create a project at https://supabase.com/dashboard.
+2. Create the database. The project ref is in the project's URL.
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref YOUR-REF
+   npx supabase db push
+   ```
+
+3. In **Authentication → URL Configuration**, set the site URL to your address and add `https://YOUR-ADDRESS/**` as a redirect URL.
+4. In **Authentication**, set the minimum password length to 8 and connect your own SMTP server. The built-in one only sends a few emails per hour.
+5. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` where you build the site, and leave `VITE_DEMO_LOGIN` off.
+
+`db push` does not load `supabase/seed.sql`. Keep it that way in production: it creates a login with a public password.
+
+### Verify a carrier
+
+New carriers see nothing until you have checked their USDOT and MC numbers with FMCSA. Then run this in the SQL editor:
+
+```sql
+select id, name, usdot, mc from app.workspaces where kind = 'carrier' and not verified;
+update app.workspaces set verified = true where id = 'ID-FROM-ABOVE';
+```
+
+### Add a colleague to a company
+
+```sql
+insert into app.members select u.id, w.id from auth.users u, app.workspaces w
+where u.email = 'colleague@example.com' and w.id = 'WORKSPACE-ID';
+```
 
 ## Stack
 
-React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query, React Hook Form with Zod, Radix UI, Vitest.
+React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query, React Hook Form with Zod, Radix UI, Vitest. Supabase for the database, sign-in and API.
 
 ## How hiring works
 
@@ -24,17 +65,18 @@ React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query, React 
 3. **Interest.** A carrier requests contact. The recruiter checks with the driver and applies, or rejects the carrier. Dedicated carriers can also be applied to directly, above 70% fit.
 4. **Hiring.** The carrier gets the contact details for 14 days. Both sides move the driver through the stages. Reaching "Hired" fills one opening.
 
-Matching is rule-based (`src/domain/matching.ts`): must-haves weigh double, and missing one hides the driver. For teams, both drivers have to qualify.
+Matching is rule-based (`app.evaluate` in `supabase/migrations`): must-haves weigh double, and missing one hides the driver. For teams, both drivers have to qualify.
 
 ## Structure
 
 | Folder | Contents |
 | --- | --- |
-| `src/domain` | Types, driver fields, matching rules. No React. |
-| `src/api` | Every read and write the pages use, including access rules. |
-| `src/mocks` | Stand-in database in `localStorage`, with sample data. |
+| `supabase/migrations` | Tables, access rules, matching and the API functions. |
+| `supabase/tests` | Tests of those rules, run through `src/api`. |
+| `src/api` | Typed calls to the database functions. |
+| `src/domain` | Types, driver fields and wording. No React. |
 | `src/pages`, `src/layout`, `src/components` | The interface. |
 
-## Before production
+## Security
 
-There is no server yet. `src/api` runs in the browser against `src/mocks`, so accounts, passwords and access rules are **not secure**. To connect a backend, replace the function bodies in `src/api` with HTTP calls and keep their signatures. The server has to enforce the same rules, above all that contact details never leave it before the driver agrees. Carrier verification (USDOT, MC) is a demo button for now.
+Tables are in the `app` schema, which the API does not expose. The browser can only call the functions in `public`, and each one checks that the signed-in user belongs to the workspace. Carriers get drivers with name, phone and email blanked and contact details removed from notes, until the recruiter applies. A new function in `public` has to start with such a check and revoke access from `anon`; `npm run test:db` fails if the second part is missing.

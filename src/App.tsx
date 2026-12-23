@@ -1,7 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { isConfigured } from '@/api/client'
 import { AppLayout } from '@/layout/app-layout'
 import { useSession } from '@/layout/session'
-import { LoginPage, SignupPage, VerificationPage } from '@/pages/auth'
+import { ForgotPasswordPage, LoadFailedPage, LoginPage, NewPasswordPage, NoWorkspacePage, NotConfiguredPage, SignupPage, VerificationPage } from '@/pages/auth'
 import { CarrierHome } from '@/pages/carrier/home'
 import { MatchesPage } from '@/pages/carrier/matches'
 import { OffersPage } from '@/pages/carrier/offers'
@@ -19,7 +20,10 @@ import { SettingsPage } from '@/pages/settings'
 
 export function App() {
   const session = useSession()
+  const location = useLocation()
+  if (!isConfigured) return <NotConfiguredPage />
   if (session.isPending) return null
+  if (session.isError) return <LoadFailedPage message={session.error.message} onRetry={() => void session.refetch()} />
   const me = session.data
 
   if (!me)
@@ -27,9 +31,13 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     )
+  // The reset link signs the user in first, then lands here.
+  if (location.pathname === '/new-password') return <NewPasswordPage />
+  if (!me.workspace) return <NoWorkspacePage />
   if (me.workspace.kind === 'carrier' && !me.workspace.verified) return <VerificationPage />
 
   return (

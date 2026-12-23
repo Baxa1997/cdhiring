@@ -1,6 +1,6 @@
 import {
   CDL_CLASSES, DRIVER_TYPES, ENDORSEMENTS, LOADS, PAY_UNITS, ROUTES, SAP_STATUSES, YES_NO,
-  type Driver, type DriverType, type Person, type Profile,
+  type AnonymousDriver, type Driver, type DriverType, type Person, type Profile,
 } from './types'
 
 export const typeInfo = (type: DriverType) => DRIVER_TYPES.find((t) => t.id === type)!
@@ -26,13 +26,14 @@ interface FieldBase {
   wide?: boolean
   /** Never shown to carriers before the driver agrees. */
   contact?: boolean
-  /** Free text: contact details typed here must be hidden from carriers. */
-  freeText?: boolean
 }
 export interface PersonField extends FieldBase { key: keyof Person }
 export interface ProfileField extends FieldBase { key: keyof Profile; ownerOnly?: boolean }
 
-/** Single source for the call form, the completeness check and the carrier-facing profile. */
+/**
+ * Single source for the call form, the carrier-facing profile and the completeness check.
+ * app.is_complete in the database applies the same rule when a profile is shared.
+ */
 export const PERSON_FIELDS: PersonField[] = [
   { key: 'name', label: 'Driver name', kind: 'text', contact: true },
   { key: 'phone', label: 'Phone number', kind: 'tel', contact: true },
@@ -54,12 +55,12 @@ export const PROFILE_FIELDS: ProfileField[] = [
   { key: 'plate', label: 'Own plate', kind: 'choice', options: YES_NO, ownerOnly: true },
   { key: 'miles', label: 'Weekly miles', kind: 'number', placeholder: 'e.g. 2600' },
   { key: 'otr', label: 'OTR weeks', kind: 'number', placeholder: 'Weeks out' },
-  { key: 'timeOff', label: 'Time off', kind: 'text', placeholder: 'e.g. 4 days after 3 weeks', freeText: true },
+  { key: 'timeOff', label: 'Time off', kind: 'text', placeholder: 'e.g. 4 days after 3 weeks' },
   { key: 'readyDate', label: 'Ready date', kind: 'date' },
   { key: 'pay', label: 'Desired pay', kind: 'number', placeholder: 'e.g. 0.62, 1600 or 85' },
   { key: 'payUnit', label: 'Pay unit', kind: 'choice', options: PAY_UNITS },
   { key: 'tax', label: 'Tax form', kind: 'choice', options: ['W2', '1099'] },
-  { key: 'laneNotes', label: 'Notes for lanes', kind: 'text', placeholder: 'Preferred lanes', wide: true, ownerOnly: true, freeText: true },
+  { key: 'laneNotes', label: 'Notes for lanes', kind: 'text', placeholder: 'Preferred lanes', wide: true, ownerOnly: true },
 ]
 export const profileFieldsFor = (type: DriverType) => PROFILE_FIELDS.filter((f) => !f.ownerOnly || typeInfo(type).owner)
 
@@ -86,21 +87,13 @@ export function formatPay(pay: number | null, unit: string) {
   if (unit === '$ per week') return `$${pay.toLocaleString('en-US')} per week`
   return `$${pay.toFixed(2)} per mile`
 }
-export const driverIds = (d: Driver) => (d.coDriverId ? `${d.id} + ${d.coDriverId}` : d.id)
+export const driverIds = (d: Pick<Driver, 'id' | 'coDriverId'>) => (d.coDriverId ? `${d.id} + ${d.coDriverId}` : d.id)
 export const digits = (s: string) => s.replace(/\D/g, '')
-
-/** Hides emails, phone numbers and the drivers' own names in free text. */
-export function scrub(text: string, people: Person[]) {
-  let out = text.replace(/\S+@\S+/g, '[hidden]').replace(/\+?\(?\d[\d\s().-]{6,}\d/g, '[hidden]')
-  const names = people.flatMap((p) => p.name.split(/[^\p{L}\p{N}]+/u)).filter((n) => n.length > 2)
-  for (const n of names) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${n}(?![\\p{L}\\p{N}])`, 'giu'), '[hidden]')
-  return out
-}
 
 export interface PublicRow { label: string; value: string }
 
-/** The only view of a driver a carrier gets before the driver agrees to share contact details. */
-export function publicRows(d: Driver): PublicRow[] {
+/** An anonymous profile as label and value pairs. */
+export function publicRows(d: AnonymousDriver): PublicRow[] {
   if (!d.type) return []
   const people = d.people.slice(0, typeInfo(d.type).team ? 2 : 1)
   const rows: PublicRow[] = [{ label: 'Driver ID', value: driverIds(d) }, { label: 'Driver type', value: typeInfo(d.type).label }]
@@ -113,7 +106,6 @@ export function publicRows(d: Driver): PublicRow[] {
     const v = d.profile[f.key]
     let value = Array.isArray(v) ? v.join(', ') : String(v ?? '—')
     if (f.key === 'pay') value = formatPay(d.profile.pay, d.profile.payUnit)
-    if (f.freeText) value = scrub(value, people)
     rows.push({ label: f.label, value })
   }
   return rows

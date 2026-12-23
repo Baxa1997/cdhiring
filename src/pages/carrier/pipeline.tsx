@@ -4,6 +4,7 @@ import { useAction } from '@/api/hooks'
 import { HiringBoards } from '@/components/kanban'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, Confirm, Empty } from '@/components/ui'
+import { driverIds } from '@/domain/driver'
 import { Page } from '@/layout/app-layout'
 import { formatDay } from '@/lib/date'
 import { usePipeline } from './queries'
@@ -24,7 +25,7 @@ export function PipelinePage() {
               onMove={(driverId, stage) => move.mutate({ driverId, stage })}
               items={items.map(({ application, driver, offerTitle, recruiterName, contacts }) => ({
                 application, type: driver.type, id: driver.id,
-                title: contacts?.map((c) => c.name).join(' & ') ?? driver.displayId, subtitle: `${offerTitle} · ${recruiterName}`,
+                title: contacts?.map((c) => c.name).join(' & ') ?? driverIds(driver), subtitle: `${offerTitle} · ${recruiterName}`,
                 body: contacts ? (
                   <div className="mt-1.5 space-y-1.5">
                     {contacts.map((c) => <p key={c.phone} className="break-words">{c.phone}<br />{c.email}</p>)}
