@@ -28,7 +28,8 @@ const edit = async (id: string, change: (d: recruiter.DriverPatch) => void) => {
 
 beforeAll(async () => {
   await db.connect()
-  await db.query(`delete from auth.users where email like '%@test.example'`)
+  // The seed creates the demo login again, with its original password.
+  await db.query(`delete from auth.users where email like '%@test.example' or email = 'demo@example.com'`)
   // A second, unrelated recruiter and an unverified carrier.
   for (const [n, kind] of ['recruiter', 'carrier'].entries())
     await db.query(
