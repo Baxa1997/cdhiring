@@ -6,7 +6,8 @@ import { DropdownMenu } from 'radix-ui'
 import { NavLink } from 'react-router'
 import { getCarrierSummary } from '@/api/carrier'
 import { listCarriers, listDrivers } from '@/api/recruiter'
-import { iconButton, Tag } from '@/components/ui'
+import { iconButton, menu, menuItem } from '@/components/styles'
+import { Tag } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useMe, useSessionActions } from './session'
 
@@ -43,9 +44,6 @@ function useCarrierNav(enabled: boolean): { items: Item[]; status: string } {
     ],
   }
 }
-
-const menu = 'z-50 max-h-[70dvh] w-64 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-lg'
-const menuItem = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-highlighted:bg-hover pointer-coarse:min-h-11'
 
 /** `floating` is the version that slides out over the page while the sidebar is collapsed. */
 export function Sidebar({ floating, onToggle, onNavigate }: { floating?: boolean; onToggle?: () => void; onNavigate?: () => void }) {

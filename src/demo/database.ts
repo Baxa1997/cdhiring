@@ -53,6 +53,7 @@ const snapshots = `
     end loop;
     perform setval('app.driver_number', (s->>'driverNumber')::bigint);
     perform setval(pg_get_serial_sequence('app.access_log', 'id'), (select coalesce(max(id), 0) + 1 from app.access_log));
+    perform setval(pg_get_serial_sequence('app.calls', 'id'), (select coalesce(max(id), 0) + 1 from app.calls));
   end $$;
 `
 const schema = [supabaseStub, ...migrations, snapshots].join('\n')

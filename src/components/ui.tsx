@@ -2,25 +2,14 @@ import { ArrowLeft, ChevronDown, LoaderCircle, X, type LucideIcon } from 'lucide
 import { AlertDialog, Dialog } from 'radix-ui'
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { buttonClass, iconButton, type Variant } from './styles'
 
-type Variant = 'primary' | 'outline' | 'ghost' | 'danger'
-const variants: Record<Variant, string> = {
-  primary: 'bg-primary text-white hover:bg-zinc-700',
-  outline: 'border border-line bg-panel hover:bg-hover',
-  ghost: 'hover:bg-hover',
-  danger: 'border border-red-200 bg-panel text-red-700 hover:bg-red-50',
-}
 export function Button({ variant = 'outline', size = 'md', busy, className, children, disabled, ...props }: ComponentProps<'button'> & { variant?: Variant; size?: 'sm' | 'md'; busy?: boolean }) {
   return (
     <button
       type="button"
       disabled={disabled || busy}
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' ? 'h-9 px-3 text-sm pointer-coarse:h-11' : 'h-11 px-5',
-        variants[variant],
-        className,
-      )}
+      className={cn(buttonClass(variant, size), className)}
       {...props}
     >
       {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
@@ -28,9 +17,6 @@ export function Button({ variant = 'outline', size = 'md', busy, className, chil
     </button>
   )
 }
-
-/** A square button that holds only an icon. */
-export const iconButton = 'grid size-9 shrink-0 place-items-center rounded-lg hover:bg-hover pointer-coarse:size-11'
 
 /** Phones show either a list or one opened item. This leads back to the list. */
 export const BackToList = (props: ComponentProps<'button'>) => (

@@ -4,10 +4,11 @@ import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { useAction } from '@/api/hooks'
 import {
-  applyToOffer, CONTACT_DAYS, deleteDriver, endSubmission, moveSubmission, openToWork, recordMissedCall, rejectInterest, updateDriver,
+  addNote, applyToOffer, CONTACT_DAYS, deleteDriver, endSubmission, moveSubmission, openToWork, recordMissedCall, rejectInterest, updateDriver,
   type CarrierOption, type DriverDetail, type DriverPatch,
 } from '@/api/recruiter'
 import { ChecksTable } from '@/components/checks-table'
+import { CallButton } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, Confirm, DriverId, Pill, Rows, Tabs, Tag } from '@/components/ui'
 import { driverIds, followUp, formatPay, progress, publicRows, stagesFor } from '@/domain/driver'
@@ -16,7 +17,9 @@ import { STATUS_LABEL, type Driver, type MissedStatus } from '@/domain/types'
 import { ActionBar, Page, Toolbar } from '@/layout/app-layout'
 import { cn } from '@/lib/cn'
 import { formatDay, isoDay } from '@/lib/date'
+import { useNoteDraft } from '@/lib/drafts'
 import { useGoBack } from '@/lib/navigation'
+import { Calls } from './calls'
 import { DriverForm } from './driver-form'
 import { useDriver } from './queries'
 
@@ -32,6 +35,7 @@ export function DriverPage() {
       back={goBack}
       title={d ? d.people.map((p) => p.name || 'Unnamed driver').join(' & ') : 'Driver'}
       meta={d && <><DriverId>{driverIds(d)}</DriverId><Tag>{STATUS_LABEL[d.status]}</Tag></>}
+      actions={d && <CallButton people={d.people} />}
     >
       <QueryView query={query}>{(detail) => <Profile key={detail.driver.id} detail={detail} />}</QueryView>
     </Page>
@@ -43,7 +47,8 @@ function Profile({ detail }: { detail: DriverDetail }) {
   const navigate = useNavigate()
   const [draft, setDraft] = useState<DriverPatch | null>(null)
   // One column at a time on small screens. Once the profile is out, the next step matters more.
-  const [view, setView] = useState<'profile' | 'next'>(d.status === 'open' || application ? 'next' : 'profile')
+  const [view, setView] = useState<'profile' | 'next' | 'notes'>(d.status === 'open' || application ? 'next' : 'profile')
+  const [note, setNote] = useNoteDraft(d.id)
   const value: DriverPatch = draft ?? { type: d.type, people: d.people, profile: d.profile, consent: d.consent }
   const { missing, total } = progress(value)
   const follow = followUp(d, isoDay())
@@ -51,24 +56,25 @@ function Profile({ detail }: { detail: DriverDetail }) {
 
   const save = useAction(updateDriver, () => setDraft(null))
   const open = useAction(openToWork, (n) => toast.success(n ? `Open to work. ${n} carrier${n > 1 ? 's' : ''} can see this profile now.` : 'Open to work. No carrier reaches a 90% fit yet.'))
+  const saveNote = useAction(addNote, () => setNote(''))
   const missed = useAction(recordMissedCall, (_, { status }) => {
+    setNote('')
     toast.success(`Moved to ${STATUS_LABEL[status].toLowerCase()}.`)
     void navigate(`/leads?tab=${status}`)
   })
   const remove = useAction(deleteDriver, () => { toast.success('Profile deleted.'); void navigate('/leads') })
-  const busy = save.isPending || open.isPending || missed.isPending
+  const busy = save.isPending || saveNote.isPending || open.isPending || missed.isPending
 
-  /** Unsaved answers are stored before anything else happens. Errors already show as a toast. */
-  const saved = async () => {
-    if (!draft) return true
+  /** Unsaved work is stored before anything else happens. Errors already show as a toast. */
+  const saved = async ({ withNote = false } = {}) => {
     try {
-      await save.mutateAsync({ id: d.id, patch: draft })
+      if (draft) await save.mutateAsync({ id: d.id, patch: draft })
+      if (withNote && note.trim()) await saveNote.mutateAsync({ driverId: d.id, note: note.trim() })
       return true
     } catch {
       return false
     }
   }
-  const outcome = async (run: () => void) => { if (await saved()) run() }
 
   const callOutcome = (
     <Card title="Call outcome">
@@ -83,16 +89,17 @@ function Profile({ detail }: { detail: DriverDetail }) {
           </label>
           {d.status !== 'open' && (
             <>
-              <Button variant="primary" className="mt-4 w-full" disabled={!ready} busy={busy} onClick={() => void outcome(() => open.mutate(d.id))}>Open to work</Button>
+              <Button variant="primary" className="mt-4 w-full" disabled={!ready} busy={busy} onClick={() => void saved({ withNote: true }).then((ok) => ok && open.mutate(d.id))}>Open to work</Button>
               {!ready && <p className="mt-2 text-sm text-muted">{missing.length ? `Still missing: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}.` : 'The driver has to agree first.'}</p>}
             </>
           )}
           <p className="mt-5 mb-2 text-sm font-medium">Did not reach the driver or got a no?</p>
           <div className="flex flex-wrap gap-2">
             {(['voicemail', 'no_answer', 'not_interested'] as MissedStatus[]).map((s) => (
-              <Pill key={s} selected={d.status === s} disabled={busy} onClick={() => void outcome(() => missed.mutate({ id: d.id, status: s }))}>{STATUS_LABEL[s]}</Pill>
+              <Pill key={s} selected={d.status === s} disabled={busy} onClick={() => void saved().then((ok) => ok && missed.mutate({ id: d.id, status: s, note: note.trim() }))}>{STATUS_LABEL[s]}</Pill>
             ))}
           </div>
+          {note.trim() && <p className="mt-3 text-sm text-muted">Your unsaved note is saved together with the outcome.</p>}
         </>
       )}
     </Card>
@@ -103,7 +110,7 @@ function Profile({ detail }: { detail: DriverDetail }) {
       <Toolbar className="@4xl:hidden">
         <Tabs
           label="Part of the profile" value={view} onChange={setView}
-          items={[{ id: 'profile', label: 'Profile' }, { id: 'next', label: application ? 'Hiring' : d.status === 'open' ? 'Carriers' : 'Call outcome', count: detail.interested.length || undefined }]}
+          items={[{ id: 'profile', label: 'Profile' }, { id: 'next', label: application ? 'Hiring' : d.status === 'open' ? 'Carriers' : 'Call outcome', count: detail.interested.length || undefined }, { id: 'notes', label: 'Notes' }]}
         />
       </Toolbar>
       <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
@@ -115,32 +122,37 @@ function Profile({ detail }: { detail: DriverDetail }) {
           )}
         </div>
 
-        <aside className={cn('space-y-4 sm:space-y-5', view !== 'next' && '@max-4xl:hidden')}>
-          {application ? <Submission detail={detail} /> : d.status !== 'open' && callOutcome}
-          {d.status === 'open' && (
-            <OfferList
-              title="Interested carriers" driver={d} options={detail.interested} unsaved={!!draft} rejectable
-              empty={detail.alerted.length ? `Visible to ${detail.alerted.join(', ')}. Carriers that ask for contact details appear here.` : 'No carrier reaches a 90% fit yet.'}
+        <aside className={cn('space-y-4 sm:space-y-5', view === 'profile' && '@max-4xl:hidden')}>
+          <div className={cn(view !== 'next' && '@max-4xl:hidden')}>
+            {application ? <Submission detail={detail} /> : d.status !== 'open' && callOutcome}
+            {d.status === 'open' && (
+              <OfferList
+                title="Interested carriers" driver={d} options={detail.interested} unsaved={!!draft} rejectable
+                empty={detail.alerted.length ? `Visible to ${detail.alerted.join(', ')}. Carriers that ask for contact details appear here.` : 'No carrier reaches a 90% fit yet.'}
+              />
+            )}
+          </div>
+          <Calls driverId={d.id} draft={note} onDraft={setNote} className={cn(view !== 'notes' && '@max-4xl:hidden')} />
+          <div className={cn('space-y-4 sm:space-y-5', view !== 'next' && '@max-4xl:hidden')}>
+            {!application && follow !== 'exhausted' && ready && !draft && (
+              <OfferList title="Your dedicated carriers" driver={d} options={detail.dedicated.filter((x) => !detail.interested.some((i) => i.offer.id === x.offer.id))} unsaved={false} empty="No other dedicated carrier is hiring this driver type for these loads." />
+            )}
+            {!application && d.status === 'open' && callOutcome}
+            {detail.publicProfile && (
+              <Card title="What carriers see">
+                <p className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted"><Lock className="size-4 shrink-0" aria-hidden />Name, phone and email stay hidden until you apply.</p>
+                <Rows rows={publicRows(detail.publicProfile)} />
+              </Card>
+            )}
+            <Confirm
+              trigger={<Button variant="danger" busy={remove.isPending}>Delete profile</Button>}
+              title="Delete this profile?" description="The driver's answers, notes, matches and submissions are removed. This cannot be undone." action="Delete profile" danger
+              onConfirm={() => remove.mutate(d.id)}
             />
-          )}
-          {!application && follow !== 'exhausted' && ready && !draft && (
-            <OfferList title="Your dedicated carriers" driver={d} options={detail.dedicated.filter((x) => !detail.interested.some((i) => i.offer.id === x.offer.id))} unsaved={false} empty="No other dedicated carrier is hiring this driver type for these loads." />
-          )}
-          {!application && d.status === 'open' && callOutcome}
-          {detail.publicProfile && (
-            <Card title="What carriers see">
-              <p className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted"><Lock className="size-4 shrink-0" aria-hidden />Name, phone and email stay hidden until you apply.</p>
-              <Rows rows={publicRows(detail.publicProfile)} />
-            </Card>
-          )}
-          <Confirm
-            trigger={<Button variant="danger" busy={remove.isPending}>Delete profile</Button>}
-            title="Delete this profile?" description="The driver's answers, matches and submissions are removed. This cannot be undone." action="Delete profile" danger
-            onConfirm={() => remove.mutate(d.id)}
-          />
+          </div>
         </aside>
       </div>
-      <ActionBar className={cn(!draft && 'max-lg:not-tall:static', !draft && view === 'next' && '@max-4xl:hidden')}>
+      <ActionBar className={cn(!draft && 'max-lg:not-tall:static', !draft && view !== 'profile' && '@max-4xl:hidden')}>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{total - missing.length} of {total}<span className={cn(draft && 'max-sm:hidden')}> answers</span> filled</p>
           <div className="mt-1.5 h-1.5 max-w-xl overflow-hidden rounded-full bg-active"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${((total - missing.length) / total) * 100}%` }} /></div>

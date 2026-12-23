@@ -2,9 +2,8 @@ import { CONTACT_DAYS } from '@/api/recruiter'
 import { QueryView } from '@/components/query-view'
 import { Card } from '@/components/ui'
 import { Page } from '@/layout/app-layout'
+import { formatTime } from '@/lib/date'
 import { useLog } from './queries'
-
-const time = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 
 export function PrivacyPage() {
   const log = useLog()
@@ -19,7 +18,7 @@ export function PrivacyPage() {
         <QueryView query={log}>
           {(entries) => entries.length ? (
             <ul className="-my-2.5 divide-y divide-line text-sm">
-              {entries.map((e, i) => <li key={i} className="gap-6 py-2.5 sm:flex"><span className="block w-40 shrink-0 text-muted">{time.format(new Date(e.at))}</span><span className="min-w-0 break-words">{e.text}</span></li>)}
+              {entries.map((e, i) => <li key={i} className="gap-6 py-2.5 sm:flex"><span className="block w-40 shrink-0 text-muted">{formatTime(e.at)}</span><span className="min-w-0 break-words">{e.text}</span></li>)}
             </ul>
           ) : <p className="text-sm text-muted">Nothing viewed or requested yet.</p>}
         </QueryView>

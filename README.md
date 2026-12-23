@@ -84,7 +84,7 @@ React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query, React 
 
 ## How hiring works
 
-1. **Lead.** The recruiter imports a sheet or adds a driver, then fills in the profile during the call. A missed call gets one follow-up on a later day; after a second miss the lead can only be deleted.
+1. **Lead.** The recruiter imports a sheet or adds a driver, then fills in the profile during the call. A missed call gets one follow-up on a later day; after a second miss the lead can only be deleted. Missed calls and notes stay in the driver's history.
 2. **Open to work.** Needs a complete profile and the driver's agreement. Carriers with an offer at 90% fit or better see it **without name, phone or email**.
 3. **Interest.** A carrier requests contact. The recruiter checks with the driver and applies, or rejects the carrier. Dedicated carriers can also be applied to directly, above 70% fit.
 4. **Hiring.** The carrier gets the contact details for 14 days. Both sides move the driver through the stages. Reaching "Hired" fills one opening.
@@ -104,4 +104,4 @@ Matching is rule-based (`app.evaluate` in `supabase/migrations`): must-haves wei
 
 ## Security
 
-Tables are in the `app` schema, which the API does not expose. The browser can only call the functions in `public`, and each one checks that the signed-in user belongs to the workspace. Carriers get drivers with name, phone and email blanked and contact details removed from notes, until the recruiter applies. A new function in `public` has to start with such a check and revoke access from `anon`; `npm run test:db` fails if the second part is missing.
+Tables are in the `app` schema, which the API does not expose. The browser can only call the functions in `public`, and each one checks that the signed-in user belongs to the workspace. Carriers get drivers with name, phone and email blanked and contact details removed from notes, until the recruiter applies. Call notes (`app.calls`) never go to carriers, not even after applying. A new function in `public` has to start with such a check and revoke access from `anon`; `npm run test:db` fails if the second part is missing.

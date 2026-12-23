@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { Link } from 'react-router'
 import type { DriverListItem } from '@/api/recruiter'
+import { PhoneLink } from '@/components/phone'
 import { DriverId, Input, Tag } from '@/components/ui'
 import { driverIds, followUp, formatMonths, months, progress, typeInfo } from '@/domain/driver'
 import { cn } from '@/lib/cn'
@@ -43,7 +44,7 @@ export function DriverTable({ drivers }: { drivers: DriverListItem[] }) {
                 <br /><DriverId>{driverIds(d)}</DriverId>
               </td>
               <td className={cn('order-2 w-full @4xl:w-auto', cell)}>
-                <span className="mr-3 inline-block @4xl:mr-0 @4xl:block">{d.people[0].phone || '—'}</span><span className="wrap-anywhere text-muted">{d.people[0].email || 'No email'}</span>
+                <span className="mr-3 inline-block @4xl:mr-0 @4xl:block"><PhoneLink phone={d.people[0].phone} /></span><span className="wrap-anywhere text-muted">{d.people[0].email || 'No email'}</span>
               </td>
               <td className={cn('order-3', cell)}>{d.type ? typeInfo(d.type).label : <span className="text-muted">No type yet</span>}</td>
               <td className={cn('order-4', cell, d.people.every((p) => !p.home) && '@max-4xl:hidden')}>{d.people.map((p) => p.home || '—').join(' / ')}</td>

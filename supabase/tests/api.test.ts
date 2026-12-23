@@ -53,7 +53,7 @@ afterAll(async () => {
   await pg?.end()
 })
 beforeEach(async () => {
-  await db.query('begin; truncate app.drivers, app.offers, app.interests, app.applications, app.partnerships, app.access_log; delete from app.workspaces where id::text like \'00000000-0000-4000-9000-%\'')
+  await db.query('begin; truncate app.calls, app.drivers, app.offers, app.interests, app.applications, app.partnerships, app.access_log; delete from app.workspaces where id::text like \'00000000-0000-4000-9000-%\'')
   await db.query(`${seed}; commit`)
   if ((await auth.getMe())?.user.email !== demo.email) await auth.login(demo)
   setWorkspaceId(RECRUITER)
@@ -240,6 +240,67 @@ describe('from open to work to hired', () => {
     expect((await recruiter.getDriver(DANA)).driver).toMatchObject({ status: 'no_answer', missedCalls: 1, lastMissedOn: isoDay() })
     await recruiter.recordMissedCall({ id: LUIS, status: 'voicemail' })
     expect((await recruiter.getDriver(LUIS)).driver.missedCalls).toBe(2)
+  })
+})
+
+describe('calls and notes', () => {
+  const NOTE = 'Asked about home time, 100% serious'
+  const COLLEAGUE = { email: 'recruiter@test.example', password: 'password1' }
+  const history = async (id: string) => (await recruiter.listCalls(id)).map(({ outcome, note }) => ({ outcome, note }))
+
+  it('keeps missed calls and notes, the newest first', async () => {
+    await recruiter.recordMissedCall({ id: DANA, status: 'voicemail', note: 'Mailbox almost full' })
+    await recruiter.recordMissedCall({ id: DANA, status: 'no_answer' })
+    await recruiter.addNote({ driverId: DANA, note: NOTE })
+    expect(await history(DANA)).toEqual([{ outcome: null, note: NOTE }, { outcome: 'no_answer', note: '' }, { outcome: 'voicemail', note: 'Mailbox almost full' }])
+    const [latest] = await recruiter.listCalls(DANA)
+    expect(latest).toMatchObject({ author: 'Demo User', mine: true })
+    expect(Math.abs(Date.now() - new Date(latest.at).getTime())).toBeLessThan(60_000)
+  })
+  it('refuses an empty note', async () => {
+    await expect(recruiter.addNote({ driverId: DANA, note: '  ' })).rejects.toThrow('Write a note')
+  })
+  it('lets the author change a note, and never loses a missed call', async () => {
+    await recruiter.addNote({ driverId: DANA, note: NOTE })
+    const [note] = await recruiter.listCalls(DANA)
+    await recruiter.editNote({ id: note.id, note: 'Corrected' })
+    expect(await history(DANA)).toEqual([{ outcome: null, note: 'Corrected' }])
+    await recruiter.editNote({ id: note.id, note: '' })
+    expect(await history(DANA)).toEqual([])
+
+    const [missed] = await recruiter.listCalls(LUIS)
+    await recruiter.editNote({ id: missed.id, note: '' })
+    expect(await history(LUIS)).toEqual([{ outcome: 'voicemail', note: '' }])
+  })
+  it('shows notes to colleagues, who cannot change them', async () => {
+    const [note] = await recruiter.listCalls(ANDRE)
+    await db.query(`insert into app.members select id, $1 from auth.users where email = $2`, [RECRUITER, COLLEAGUE.email])
+    await auth.login(COLLEAGUE)
+    setWorkspaceId(RECRUITER)
+    expect((await recruiter.listCalls(ANDRE))[0]).toEqual({ ...note, mine: false })
+    await expect(recruiter.editNote({ id: note.id, note: 'Changed' })).rejects.toThrow('Only the author')
+  })
+  it('hides notes from other recruiters', async () => {
+    const [note] = await recruiter.listCalls(ANDRE)
+    await auth.login(COLLEAGUE)
+    setWorkspaceId((await auth.getMe())!.workspace!.id)
+    await expect(recruiter.listCalls(ANDRE)).rejects.toThrow('not found')
+    await expect(recruiter.addNote({ driverId: ANDRE, note: NOTE })).rejects.toThrow('not found')
+    await expect(recruiter.editNote({ id: note.id, note: 'Changed' })).rejects.toThrow('deleted')
+  })
+  it('never sends notes to a carrier, not even after applying', async () => {
+    await recruiter.addNote({ driverId: ANDRE, note: NOTE })
+    await recruiter.applyToOffer({ driverId: ANDRE, offerId: offer(1) })
+    await recruiter.addNote({ driverId: ANDRE, note: NOTE })
+    setWorkspaceId(NORTHLINE)
+    await expect(recruiter.listCalls(ANDRE)).rejects.toThrow('recruiter workspace')
+    const seen = JSON.stringify([await carrier.listPipeline(), await carrier.getMatches(offer(1)), await carrier.getCarrierSummary(), await carrier.listLog()])
+    expect(seen).toContain('Andre Brooks')
+    expect(seen).not.toContain('100% serious')
+  })
+  it('deletes the history with the driver', async () => {
+    await recruiter.deleteDriver(ANDRE)
+    expect((await db.query('select count(*)::int as n from app.calls where driver_id = $1', [ANDRE])).rows[0].n).toBe(0)
   })
 })
 

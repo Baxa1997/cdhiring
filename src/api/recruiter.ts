@@ -43,7 +43,24 @@ export const deleteDriver = (id: string) => callWorkspace<void>('delete_driver',
 
 /** Resolves to the number of carriers that can see the profile now. */
 export const openToWork = (id: string) => callWorkspace<number>('open_to_work', { p_driver: id })
-export const recordMissedCall = ({ id, status }: { id: string; status: MissedStatus }) => callWorkspace<void>('record_missed_call', { p_driver: id, p_status: status, p_today: isoDay() })
+export const recordMissedCall = ({ id, status, note = '' }: { id: string; status: MissedStatus; note?: string }) =>
+  callWorkspace<void>('record_missed_call', { p_driver: id, p_status: status, p_today: isoDay(), p_note: note })
+
+/** A missed call, a note about a call that worked out, or both. Never shown to carriers. */
+export interface CallEntry {
+  id: number
+  at: string
+  outcome: MissedStatus | null
+  note: string
+  /** Null when the account no longer exists. */
+  author: string | null
+  /** Written by the signed-in user, who may change the note. */
+  mine: boolean
+}
+export const listCalls = (driverId: string) => callWorkspace<CallEntry[]>('list_calls', { p_driver: driverId })
+export const addNote = ({ driverId, note }: { driverId: string; note: string }) => callWorkspace<void>('add_note', { p_driver: driverId, p_note: note })
+/** An empty note removes the entry. A missed call stays in the history. */
+export const editNote = ({ id, note }: { id: number; note: string }) => callWorkspace<void>('edit_note', { p_call: id, p_note: note })
 
 /** Submits the driver to one carrier and unlocks contact details for that carrier only. */
 export const applyToOffer = ({ driverId, offerId }: { driverId: string; offerId: string }) => callWorkspace<void>('apply_to_offer', { p_driver: driverId, p_offer: offerId })

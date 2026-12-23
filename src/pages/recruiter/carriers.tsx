@@ -2,7 +2,9 @@ import { ExternalLink, MapPin } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAction } from '@/api/hooks'
 import { requestPartnership, type DirectoryItem } from '@/api/recruiter'
+import { PhoneLink } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
+import { buttonClass } from '@/components/styles'
 import { BackToList, Button, Card, Rows, Tag } from '@/components/ui'
 import { formatMonths, formatPay, typeInfo } from '@/domain/driver'
 import type { Offer } from '@/domain/types'
@@ -56,7 +58,7 @@ export function CarriersPage() {
 
 function CarrierDetail({ item: { carrier: c, offers, partnership } }: { item: DirectoryItem }) {
   const ask = useAction(requestPartnership, () => toast.success(`Request sent to ${c.name}.`))
-  const outside = 'inline-flex h-9 pointer-coarse:h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-hover'
+  const outside = buttonClass('outline', 'sm')
   return (
     <>
       <Card
@@ -68,7 +70,7 @@ function CarrierDetail({ item: { carrier: c, offers, partnership } }: { item: Di
         <Rows wide rows={[
           { label: 'USDOT', value: c.usdot }, { label: 'MC number', value: c.mc },
           { label: 'Contact person', value: [c.contact.name, c.contact.role].filter(Boolean).join(', ') },
-          { label: 'Phone', value: c.contact.phone || '—' }, { label: 'Email', value: c.contact.email },
+          { label: 'Phone', value: <PhoneLink phone={c.contact.phone} /> }, { label: 'Email', value: c.contact.email },
           ...(c.lease ? [{ label: 'Lease offer', value: `$${c.lease.weekly} per week for ${c.lease.term}. ${c.lease.note}` }] : []),
         ]} />
         <div className="mt-5 flex flex-wrap gap-2">

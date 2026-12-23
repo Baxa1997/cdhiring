@@ -82,3 +82,14 @@ insert into app.applications (driver_id, carrier_id, offer_id, stage, updated_by
   ('DRV-9012', pg_temp.ws(4), pg_temp.offer(5), 0, 'Roadway Recruiting', current_date - 6, current_date + 8, null),
   ('DRV-9013', pg_temp.ws(3), pg_temp.offer(4), 5, 'Harbor Team Lines', current_date - 6, current_date + 8, current_date - 1);
 insert into app.partnerships values (pg_temp.ws(0), pg_temp.ws(1), 'active'), (pg_temp.ws(0), pg_temp.ws(4), 'active'), (pg_temp.ws(0), pg_temp.ws(5), 'active');
+
+insert into app.calls (driver_id, user_id, at, outcome, note)
+select 'DRV-' || id, '00000000-0000-4000-8000-000000000001', now() - ago::interval, outcome, note
+from (values
+  (9010, '3 days', 'voicemail', ''),
+  (9004, '2 days 4 hours', null, 'Home every second weekend is a must. Asked how new the trucks are.'),
+  (9009, '2 days 1 hour', 'voicemail', 'Drives until 5 pm, better to call in the evening.'),
+  (9010, '2 days', 'no_answer', ''),
+  (9004, '1 day', null, 'Has an offer from another company, decides this week.'),
+  (9001, '5 hours', null, 'Wants to talk it over at home first. Can start right after the holidays.')
+) v(id, ago, outcome, note);

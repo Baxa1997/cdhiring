@@ -9,10 +9,12 @@ it('restores every row, and keeps counting where it stopped', async () => {
   await first.exec(`insert into app.access_log (carrier_id, text) select id, 'x' from app.workspaces where kind = 'carrier'`)
   const saved = await snapshot(first)
   expect(saved.tables['app.drivers']).toHaveLength(12)
+  expect(saved.tables['app.calls'].length).toBeGreaterThan(0)
 
   const second = await openDatabase(structuredClone(saved))
   expect((await snapshot(second)).tables).toEqual(saved.tables)
   await second.exec(`insert into app.access_log (carrier_id, text) select id, 'y' from app.workspaces where kind = 'carrier' limit 1`)
+  await second.exec(`insert into app.calls (driver_id, note) values ('DRV-9001', 'z')`)
   const { rows } = await second.query<{ fresh: boolean }>(`select app.next_driver_id() not in (select id from app.drivers) as fresh`)
   expect(rows[0].fresh).toBe(true)
 })

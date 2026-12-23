@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { useAction } from '@/api/hooks'
 import { endSubmission, moveSubmission } from '@/api/recruiter'
 import { HiringBoards, MoveHint } from '@/components/kanban'
+import { PhoneLink } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, Empty } from '@/components/ui'
 import { Page, Toolbar } from '@/layout/app-layout'
@@ -45,7 +46,7 @@ export function SubmissionsPage() {
                 onMove={(driverId, stage) => move.mutate({ driverId, stage })}
                 items={list.map((s) => ({
                   application: s.application, type: s.driver.type, id: s.driver.id, title: s.driver.name, subtitle: `${s.carrierName} · ${s.offerTitle}`,
-                  body: <p className="mt-1">{s.driver.phone}</p>,
+                  body: <p className="mt-1"><PhoneLink phone={s.driver.phone} /></p>,
                   actions: <Link to={`/drivers/${s.driver.id}`} className="ml-auto inline-flex min-h-9 items-center px-2 font-semibold pointer-coarse:min-h-11 underline-offset-4 hover:underline">Open</Link>,
                 }))}
               />

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getMe, logout, switchWorkspace, type Me } from '@/api/auth'
 import type { Workspace } from '@/domain/types'
+import { clearNoteDrafts } from '@/lib/drafts'
 
 export const useSession = () => useQuery({ queryKey: ['me'], queryFn: getMe, staleTime: Infinity, refetchInterval: false })
 
@@ -34,6 +35,6 @@ export function useSessionActions() {
   })
   return {
     switchTo: useMutation(change(switchWorkspace, '/')),
-    signOut: useMutation(change(logout, '/login')),
+    signOut: useMutation(change(async () => { await logout(); clearNoteDrafts() }, '/login')),
   }
 }

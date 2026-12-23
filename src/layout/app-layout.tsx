@@ -3,7 +3,7 @@ import { Dialog } from 'radix-ui'
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router'
 import { isDemo } from '@/api/client'
-import { iconButton } from '@/components/ui'
+import { iconButton } from '@/components/styles'
 import { cn } from '@/lib/cn'
 import { Sidebar } from './sidebar'
 
