@@ -14,10 +14,14 @@ import { useMe } from '@/layout/session'
 export function SettingsPage() {
   const { user, workspace } = useMe()
   return (
-    <Page title="Settings" narrow>
-      {workspace.kind === 'carrier' ? <CarrierForm workspace={workspace} /> : <RecruiterForm workspace={workspace} />}
-      <Card title="Your account"><Rows rows={[{ label: 'Name', value: user.name }, { label: 'Email', value: user.email }]} /></Card>
-      {isDemo && <DemoReset />}
+    <Page title="Settings">
+      <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_400px]">
+        {workspace.kind === 'carrier' ? <CarrierForm workspace={workspace} /> : <RecruiterForm workspace={workspace} />}
+        <div className="space-y-5">
+          <Card title="Your account"><Rows rows={[{ label: 'Name', value: user.name }, { label: 'Email', value: user.email }]} /></Card>
+          {isDemo && <DemoReset />}
+        </div>
+      </div>
     </Page>
   )
 }

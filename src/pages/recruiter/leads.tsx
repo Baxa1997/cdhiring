@@ -4,10 +4,9 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useAction } from '@/api/hooks'
 import { createDriver } from '@/api/recruiter'
 import { QueryView } from '@/components/query-view'
-import { Button, Card, Empty, Field, Input, Modal } from '@/components/ui'
+import { Button, Card, Empty, Field, Input, Modal, Tabs } from '@/components/ui'
 import type { DriverStatus } from '@/domain/types'
-import { Page } from '@/layout/app-layout'
-import { cn } from '@/lib/cn'
+import { Page, Toolbar } from '@/layout/app-layout'
 import { DriverTable, SearchBox } from './driver-table'
 import { ImportLeads } from './import-leads'
 import { useDrivers } from './queries'
@@ -45,20 +44,13 @@ export function LeadsPage() {
           const list = searchDrivers(inTab, q)
           return (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <nav aria-label="Lead status" className="flex flex-wrap gap-1">
-                  {TABS.map((t) => (
-                    <button
-                      key={t.id} type="button" aria-current={t.id === tab.id ? 'page' : undefined}
-                      onClick={() => setParams({ tab: t.id }, { replace: true })}
-                      className={cn('h-10 rounded-xl px-3.5 text-sm font-medium', t.id === tab.id ? 'bg-active' : 'text-muted hover:bg-hover')}
-                    >
-                      {t.label} <span className="text-muted">{all.filter((d) => d.status === t.id).length}</span>
-                    </button>
-                  ))}
-                </nav>
+              <Toolbar>
+                <Tabs
+                  label="Lead status" value={tab.id} onChange={(id) => setParams({ tab: id }, { replace: true })}
+                  items={TABS.map(({ id, label }) => ({ id, label, count: all.filter((d) => d.status === id).length }))}
+                />
                 <SearchBox value={q} onChange={setQ} />
-              </div>
+              </Toolbar>
               {list.length
                 ? <DriverTable drivers={list} />
                 : <Card><Empty icon={ClipboardList} title={inTab.length ? 'Nobody matches that search' : 'No drivers here'}>{!inTab.length && tab.empty}</Empty></Card>}

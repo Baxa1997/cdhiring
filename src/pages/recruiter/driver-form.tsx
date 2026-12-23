@@ -20,7 +20,7 @@ function Control({ field, name, value, onChange }: { field: PersonField | Profil
 
 /** Groups of buttons cannot sit inside a <label>, so every control carries its own accessible name. */
 const FieldBox = ({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) => (
-  <div className={cn(wide && 'sm:col-span-2')}><p className="mb-1.5 text-sm font-medium" aria-hidden>{label}</p>{children}</div>
+  <div className={cn(wide && 'col-span-full')}><p className="mb-1.5 text-sm font-medium" aria-hidden>{label}</p>{children}</div>
 )
 
 export function DriverForm({ value, typeLocked, onChange }: { value: DriverPatch; typeLocked: boolean; onChange: (v: DriverPatch) => void }) {
@@ -41,7 +41,7 @@ export function DriverForm({ value, typeLocked, onChange }: { value: DriverPatch
       </Card>
       {value.people.map((p, n) => (
         <Card key={n} title={team ? `Driver ${n + 1}` : 'Driver'}>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 @lg:grid-cols-2 @7xl:grid-cols-3">
             {PERSON_FIELDS.map((f) => {
               const name = team ? `${f.label}, driver ${n + 1}` : f.label
               return (
@@ -60,7 +60,7 @@ export function DriverForm({ value, typeLocked, onChange }: { value: DriverPatch
       ))}
       {value.type && (
         <Card title="Work and pay">
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 @lg:grid-cols-2 @7xl:grid-cols-3">
             {profileFieldsFor(value.type).map((f) => (
               <FieldBox key={f.key} label={f.label} wide={f.wide}>
                 <Control field={f} name={f.label} value={value.profile[f.key]} onChange={(v) => onChange({ ...value, profile: { ...value.profile, [f.key]: v } })} />

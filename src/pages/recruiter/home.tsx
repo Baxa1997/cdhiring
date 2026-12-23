@@ -52,7 +52,7 @@ function Dashboard({ drivers, submissions }: { drivers: DriverListItem[]; submis
         { label: 'In hiring', value: active.length },
         { label: 'Placements', value: submissions.filter((s) => s.application.hiredOn).length },
       ]} />
-      <div className="grid items-start gap-5 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card title="Needs your attention">
           {todos.length ? (
             <ul className="-mx-2">

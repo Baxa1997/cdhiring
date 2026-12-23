@@ -62,6 +62,21 @@ export function Pill({ selected, className, ...props }: ComponentProps<'button'>
     />
   )
 }
+/** Switches what a page shows. Scrolls sideways when there are many. */
+export function Tabs<T extends string>({ label, items, value, onChange }: { label: string; items: { id: T; label: string; count?: number }[]; value: T; onChange: (id: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-active/60 p-0.5">
+      {items.map((t) => (
+        <button
+          key={t.id} type="button" aria-pressed={t.id === value} onClick={() => onChange(t.id)}
+          className={cn('h-9 shrink-0 rounded-[10px] px-3.5 text-sm font-medium whitespace-nowrap -outline-offset-2 transition-colors', t.id === value ? 'bg-panel shadow-sm' : 'text-muted hover:text-ink')}
+        >
+          {t.label}{t.count !== undefined && <span className="ml-2 text-[13px] text-muted">{t.count}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
 /** Pick one. */
 export function Choice<T extends string>({ label, options, value, onChange, disabled }: { label: string; options: readonly (T | { id: T; label: string })[]; value: string; onChange: (v: T) => void; disabled?: boolean }) {
   return (
@@ -114,11 +129,12 @@ export const Tag = ({ tone = 'neutral', className, ...props }: ComponentProps<'s
 
 export const DriverId = ({ children }: { children: ReactNode }) => <span className="font-mono text-[13px] whitespace-nowrap text-muted">{children}</span>
 
-export function Rows({ rows }: { rows: { label: string; value: ReactNode }[] }) {
+/** `wide` uses two columns where there is room, so labels stay close to their values. */
+export function Rows({ rows, wide }: { rows: { label: string; value: ReactNode }[]; wide?: boolean }) {
   return (
-    <dl className="divide-y divide-line text-sm">
+    <dl className={cn('-my-2.5 divide-y divide-line text-sm', wide && 'gap-x-12 @5xl:columns-2')}>
       {rows.map((r, i) => (
-        <div key={`${r.label}-${i}`} className="flex justify-between gap-6 py-2.5 first:pt-0 last:pb-0">
+        <div key={`${r.label}-${i}`} className="flex break-inside-avoid justify-between gap-6 py-2.5">
           <dt className="shrink-0 text-muted">{r.label}</dt>
           <dd className="min-w-0 text-right font-medium break-words">{r.value}</dd>
         </div>
@@ -139,7 +155,7 @@ export function Empty({ icon: Icon, title, children }: { icon: LucideIcon; title
 
 export function Stats({ items }: { items: { label: string; value: number }[] }) {
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 @3xl:grid-cols-4">
       {items.map((s) => (
         <div key={s.label} className="rounded-2xl border border-line bg-panel p-5">
           <p className="text-sm text-muted">{s.label}</p>

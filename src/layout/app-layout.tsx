@@ -1,21 +1,66 @@
-import { Menu } from 'lucide-react'
+import { ChevronsRight, Info, Menu, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { createContext, use, useState, type ReactNode } from 'react'
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Outlet } from 'react-router'
 import { isDemo } from '@/api/client'
 import { cn } from '@/lib/cn'
 import { Sidebar } from './sidebar'
 
-const OpenMenu = createContext(() => {})
+const COLLAPSED_KEY = 'cdlhiring.sidebar-collapsed'
+const Layout = createContext({ openMenu: () => {}, collapsed: false, expand: () => {} })
 
 export function AppLayout() {
   const [open, setOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true')
+  const [peek, setPeek] = useState(false)
+  const sidebar = useRef<HTMLElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
+  const collapse = (next: boolean) => {
+    localStorage.setItem(COLLAPSED_KEY, String(next))
+    setCollapsed(next)
+    setPeek(false)
+    // The button that was pressed is gone now. Its counterpart takes the focus.
+    requestAnimationFrame(() => (next ? panel : sidebar).current?.querySelector<HTMLElement>('[data-sidebar-toggle]')?.focus())
+  }
+
+  // A sidebar that slid out goes away once the pointer has left it and its menus are closed.
+  useEffect(() => {
+    if (!peek) return
+    let timer = 0
+    const onMove = (e: PointerEvent) => {
+      const stay = sidebar.current?.contains(e.target as Node) || sidebar.current?.querySelector('[data-state=open]')
+      if (stay) {
+        window.clearTimeout(timer)
+        timer = 0
+      } else timer ||= window.setTimeout(() => setPeek(false), 200)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !sidebar.current?.querySelector('[data-state=open]') && setPeek(false)
+    document.addEventListener('pointermove', onMove)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('pointermove', onMove)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [peek])
+
   return (
-    <OpenMenu value={() => setOpen(true)}>
-      <div className="flex h-dvh flex-col">
-      {isDemo && <p className="shrink-0 border-b border-line bg-panel px-4 py-1.5 text-center text-xs text-muted">Demo with sample data. Changes stay in this browser, so do not enter real driver details.</p>}
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[295px] shrink-0 lg:block"><Sidebar /></aside>
+    <Layout value={{ openMenu: () => setOpen(true), collapsed, expand: () => collapse(false) }}>
+      <div className="relative flex h-dvh overflow-hidden">
+        {collapsed && <div data-sidebar-edge className="absolute inset-y-0 left-0 z-20 hidden w-3 lg:block" onPointerEnter={() => setPeek(true)} />}
+        <aside
+          ref={sidebar}
+          className={cn(
+            'hidden lg:block',
+            !collapsed ? 'w-[295px] shrink-0' : cn(
+              'absolute inset-y-2.5 left-2.5 z-30 w-[275px] rounded-2xl border border-line bg-canvas shadow-xl transition-[translate,visibility] duration-150 motion-reduce:transition-none',
+              !peek && 'invisible -translate-x-[calc(100%+1.25rem)]',
+            ),
+          )}
+        >
+          <Sidebar floating={collapsed} onToggle={() => collapse(!collapsed)} />
+        </aside>
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-40 bg-black/30 lg:hidden" />
@@ -25,26 +70,52 @@ export function AppLayout() {
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
-        <div className="min-w-0 flex-1 lg:py-2.5 lg:pr-2"><Outlet /></div>
+        <div ref={panel} className={cn('flex min-w-0 flex-1 flex-col lg:gap-2.5 lg:py-2.5 lg:pr-2', collapsed && 'lg:pl-2.5')}>
+          {isDemo && <DemoNote />}
+          <div className="min-h-0 flex-1"><Outlet /></div>
+        </div>
       </div>
-      </div>
-    </OpenMenu>
+    </Layout>
   )
 }
 
-/** The white-topped panel every screen sits in. */
+const DEMO_NOTE_KEY = 'cdlhiring.demo-note-closed'
+/** Returns with every visit, because real driver details must not end up in the demo. */
+function DemoNote() {
+  const [closed, setClosed] = useState(() => sessionStorage.getItem(DEMO_NOTE_KEY) === 'true')
+  if (closed) return null
+  return (
+    <div className="m-2 flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 py-1.5 pr-2 pl-4 text-sm text-indigo-800 lg:m-0">
+      <Info className="size-[18px] shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1">Demo with sample data. Changes stay in this browser, so do not enter real driver details.</p>
+      <button type="button" aria-label="Close note" onClick={() => { sessionStorage.setItem(DEMO_NOTE_KEY, 'true'); setClosed(true) }} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-indigo-100"><X className="size-4" /></button>
+    </div>
+  )
+}
+
+/**
+ * The white-topped panel every screen sits in. Content uses the full width, so layouts
+ * inside follow the panel (`@5xl:`) and not the window: the sidebar can be closed.
+ */
 export function Page({ title, actions, narrow, children }: { title: ReactNode; actions?: ReactNode; narrow?: boolean; children: ReactNode }) {
-  const openMenu = use(OpenMenu)
+  const { openMenu, collapsed, expand } = use(Layout)
+  const toggle = 'size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover'
   return (
     <main className="flex h-full flex-col overflow-hidden border-line bg-canvas lg:rounded-2xl lg:border">
       <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-panel px-3.5 py-2.5">
-        <button type="button" aria-label="Open menu" onClick={openMenu} className="grid size-9 place-items-center rounded-lg hover:bg-hover lg:hidden"><Menu className="size-5" /></button>
+        <button type="button" aria-label="Open menu" onClick={openMenu} className={cn(toggle, 'grid lg:hidden')}><Menu className="size-5" /></button>
+        {collapsed && <button type="button" data-sidebar-toggle aria-label="Expand sidebar" onClick={expand} className={cn(toggle, 'hidden lg:grid')}><ChevronsRight className="size-[18px]" /></button>}
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
-      <div className="flex-1 overflow-y-auto">
-        <div className={cn('mx-auto space-y-5 px-4 py-6 lg:px-8 lg:py-10', narrow ? 'max-w-[964px]' : 'max-w-[1400px]')}>{children}</div>
+      <div className="@container flex-1 overflow-y-auto">
+        <div className={cn('space-y-5 p-4 lg:p-5', narrow && 'mx-auto max-w-[720px]')}>{children}</div>
       </div>
     </main>
   )
 }
+
+/** A strip directly under the page header, for tabs and search. Goes first inside a page. */
+export const Toolbar = ({ children }: { children: ReactNode }) => (
+  <div className="-mx-4 -mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 lg:-mx-5 lg:-mt-5 lg:px-5">{children}</div>
+)

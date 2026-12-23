@@ -6,7 +6,7 @@ import { endSubmission, moveSubmission } from '@/api/recruiter'
 import { HiringBoards } from '@/components/kanban'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, Empty } from '@/components/ui'
-import { Page } from '@/layout/app-layout'
+import { Page, Toolbar } from '@/layout/app-layout'
 import { SearchBox } from './driver-table'
 import { useSubmissions } from './queries'
 import { matchesSearch } from './search'
@@ -25,10 +25,10 @@ export function SubmissionsPage() {
           const list = active.filter((s) => matchesSearch(s.driver, q))
           return (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="max-w-xl text-muted">Drag a card or use its arrows. The carrier works on the same board.</p>
+              <Toolbar>
+                <p className="text-muted">Drag a card or use its arrows. The carrier works on the same board.</p>
                 <SearchBox value={q} onChange={setQ} />
-              </div>
+              </Toolbar>
               {declined.length > 0 && (
                 <Card title="Declined by the carrier">
                   <ul className="divide-y divide-line">

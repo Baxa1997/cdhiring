@@ -11,7 +11,7 @@ export function PartnersPage() {
   const answer = useAction(answerPartner)
   return (
     <Page title="Recruiters">
-      <p className="max-w-xl text-muted">A dedicated recruiter can submit fitting drivers to you directly.</p>
+      <p className="text-muted">A dedicated recruiter can submit fitting drivers to you directly.</p>
       <QueryView query={partners}>
         {(list) => (
           <Card>

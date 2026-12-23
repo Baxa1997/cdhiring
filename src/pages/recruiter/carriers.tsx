@@ -26,7 +26,7 @@ export function CarriersPage() {
           const list = [...all].sort((a, b) => rank[a.partnership ?? 'none'] - rank[b.partnership ?? 'none'] || a.carrier.name.localeCompare(b.carrier.name))
           const selected = list.find((c) => c.carrier.id === params.get('id')) ?? list[0]
           return (
-            <div className="grid items-start gap-5 lg:grid-cols-[320px_1fr]">
+            <div className="grid items-start gap-5 @3xl:grid-cols-[320px_minmax(0,1fr)]">
               <nav aria-label="Carriers" className="rounded-2xl border border-line bg-panel p-2">
                 {list.map((c) => (
                   <button
@@ -59,7 +59,7 @@ function CarrierDetail({ item: { carrier: c, offers, partnership } }: { item: Di
       >
         {!partnership && <p className="-mt-2 mb-4 text-sm text-muted">Once the carrier accepts, you can submit fitting drivers directly, without waiting for them to ask.</p>}
         {c.base && <p className="mb-4 flex items-center gap-2 text-muted"><MapPin className="size-4" aria-hidden />{c.base}</p>}
-        <Rows rows={[
+        <Rows wide rows={[
           { label: 'USDOT', value: c.usdot }, { label: 'MC number', value: c.mc },
           { label: 'Contact person', value: [c.contact.name, c.contact.role].filter(Boolean).join(', ') },
           { label: 'Phone', value: c.contact.phone || '—' }, { label: 'Email', value: c.contact.email },
@@ -71,7 +71,7 @@ function CarrierDetail({ item: { carrier: c, offers, partnership } }: { item: Di
           {partnership === 'active' && c.whatsapp && <a className={outside} href={c.whatsapp} target="_blank" rel="noreferrer">WhatsApp group</a>}
         </div>
       </Card>
-      {offers.map((o) => <OfferCard key={o.id} offer={o} />)}
+      {offers.length > 0 && <div className="grid items-start gap-5 @6xl:grid-cols-2">{offers.map((o) => <OfferCard key={o.id} offer={o} />)}</div>}
       {!offers.length && <Card><p className="text-muted">This carrier has no open offers right now.</p></Card>}
     </div>
   )

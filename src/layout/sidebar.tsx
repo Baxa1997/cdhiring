@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  BookUser, Building2, ChevronsUpDown, ClipboardList, FileCheck2, Handshake, House, Kanban, LogOut, Megaphone, Settings, ShieldCheck, Sparkles, Truck, type LucideIcon,
+  BookUser, Building2, ChevronsLeft, ChevronsRight, ChevronsUpDown, ClipboardList, FileCheck2, Handshake, House, Kanban, LogOut, Megaphone, Settings, ShieldCheck, Sparkles, Truck, type LucideIcon,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { NavLink } from 'react-router'
@@ -47,7 +47,8 @@ function useCarrierNav(enabled: boolean): { items: Item[]; status: string } {
 const menu = 'z-50 max-h-[70dvh] w-64 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-lg'
 const menuItem = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-highlighted:bg-hover'
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+/** `floating` is the version that slides out over the page while the sidebar is collapsed. */
+export function Sidebar({ floating, onToggle, onNavigate }: { floating?: boolean; onToggle?: () => void; onNavigate?: () => void }) {
   const { user, workspace, workspaces } = useMe()
   const { switchTo, signOut } = useSessionActions()
   const isRecruiter = workspace.kind === 'recruiter'
@@ -70,21 +71,28 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   )
 
   return (
-    <div className="flex h-full flex-col px-5 pt-5">
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger className="flex h-11 max-w-full items-center gap-2.5 self-start rounded-xl px-2 font-semibold hover:bg-hover">
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-active text-sm font-bold" aria-hidden>{user.name[0]?.toUpperCase()}</span>
-          <span className="truncate">{user.name}</span>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-muted" aria-hidden />
-          <span className="sr-only">Account menu</span>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content align="start" sideOffset={4} className={menu}>
-            <p className="truncate px-2.5 py-2 text-sm text-muted">{user.email}</p>
-            <DropdownMenu.Item className={menuItem} onSelect={() => signOut.mutate(undefined)}><LogOut className="size-4" aria-hidden />Sign out</DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+    <div className={cn('flex h-full flex-col', floating ? 'px-2.5 pt-2.5' : 'px-5 pt-5')}>
+      <div className="flex items-center justify-between gap-1">
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger className="flex h-11 min-w-0 items-center gap-2.5 rounded-xl px-2 font-semibold hover:bg-hover">
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-active text-sm font-bold" aria-hidden>{user.name[0]?.toUpperCase()}</span>
+            <span className="truncate">{user.name}</span>
+            <ChevronsUpDown className="size-3.5 shrink-0 text-muted" aria-hidden />
+            <span className="sr-only">Account menu</span>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content align="start" sideOffset={4} className={menu}>
+              <p className="truncate px-2.5 py-2 text-sm text-muted">{user.email}</p>
+              <DropdownMenu.Item className={menuItem} onSelect={() => signOut.mutate(undefined)}><LogOut className="size-4" aria-hidden />Sign out</DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+        {onToggle && (
+          <button type="button" data-sidebar-toggle aria-label={floating ? 'Keep sidebar open' : 'Collapse sidebar'} onClick={onToggle} className="grid size-9 shrink-0 place-items-center rounded-xl text-muted hover:bg-hover">
+            {floating ? <ChevronsRight className="size-[18px]" /> : <ChevronsLeft className="size-[18px]" />}
+          </button>
+        )}
+      </div>
 
       <DropdownMenu.Root>
         <DropdownMenu.Trigger className="mt-2.5 flex h-10 items-center gap-3 rounded-xl border border-line bg-panel px-4 text-sm font-medium hover:bg-hover">

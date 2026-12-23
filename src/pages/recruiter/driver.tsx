@@ -71,10 +71,10 @@ function Profile({ detail }: { detail: DriverDetail }) {
   const outcome = async (run: () => void) => { if (await saved()) run() }
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+    <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
       <div className="space-y-5">
         <DriverForm value={value} typeLocked={d.status === 'applied'} onChange={setDraft} />
-        {Object.keys(d.extra).length > 0 && <Card title="From the imported sheet"><Rows rows={Object.entries(d.extra).map(([label, v]) => ({ label, value: v }))} /></Card>}
+        {Object.keys(d.extra).length > 0 && <Card title="From the imported sheet"><Rows wide rows={Object.entries(d.extra).map(([label, v]) => ({ label, value: v }))} /></Card>}
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-3 pl-5 shadow-lg">
           <div className="min-w-40 flex-1">
             <p className="text-sm font-medium">{total - missing.length} of {total} answers filled</p>
