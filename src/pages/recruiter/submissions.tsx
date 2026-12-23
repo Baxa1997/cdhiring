@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAction } from '@/api/hooks'
 import { endSubmission, moveSubmission } from '@/api/recruiter'
-import { HiringBoards } from '@/components/kanban'
+import { HiringBoards, MoveHint } from '@/components/kanban'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, Empty } from '@/components/ui'
 import { Page, Toolbar } from '@/layout/app-layout'
@@ -26,7 +26,7 @@ export function SubmissionsPage() {
           return (
             <>
               <Toolbar>
-                <p className="text-muted">Drag a card or use its arrows. The carrier works on the same board.</p>
+                <p className="text-muted"><MoveHint /> The carrier works on the same board.</p>
                 <SearchBox value={q} onChange={setQ} />
               </Toolbar>
               {declined.length > 0 && (
@@ -46,7 +46,7 @@ export function SubmissionsPage() {
                 items={list.map((s) => ({
                   application: s.application, type: s.driver.type, id: s.driver.id, title: s.driver.name, subtitle: `${s.carrierName} · ${s.offerTitle}`,
                   body: <p className="mt-1">{s.driver.phone}</p>,
-                  actions: <Link to={`/drivers/${s.driver.id}`} className="ml-auto px-1.5 py-1 font-semibold underline-offset-4 hover:underline">Open</Link>,
+                  actions: <Link to={`/drivers/${s.driver.id}`} className="ml-auto inline-flex min-h-9 items-center px-2 font-semibold pointer-coarse:min-h-11 underline-offset-4 hover:underline">Open</Link>,
                 }))}
               />
               {!list.length && <Card><Empty icon={Kanban} title={active.length ? 'Nobody matches that search' : 'No submitted drivers'}>{!active.length && 'Drivers appear here after you apply to a carrier for them.'}</Empty></Card>}

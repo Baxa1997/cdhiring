@@ -1,15 +1,15 @@
 import { ExternalLink, MapPin } from 'lucide-react'
-import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useAction } from '@/api/hooks'
 import { requestPartnership, type DirectoryItem } from '@/api/recruiter'
 import { QueryView } from '@/components/query-view'
-import { Button, Card, Rows, Tag } from '@/components/ui'
+import { BackToList, Button, Card, Rows, Tag } from '@/components/ui'
 import { formatMonths, formatPay, typeInfo } from '@/domain/driver'
 import type { Offer } from '@/domain/types'
 import { Page } from '@/layout/app-layout'
 import { cn } from '@/lib/cn'
 import { formatDay } from '@/lib/date'
+import { useOpened } from '@/lib/navigation'
 import { useCarriers } from './queries'
 
 const PartnerTag = ({ state }: { state: DirectoryItem['partnership'] }) =>
@@ -17,29 +17,35 @@ const PartnerTag = ({ state }: { state: DirectoryItem['partnership'] }) =>
 
 export function CarriersPage() {
   const carriers = useCarriers()
-  const [params, setParams] = useSearchParams()
+  const opened = useOpened('id')
   return (
     <Page title="Carriers">
       <QueryView query={carriers}>
         {(all) => {
           const rank = { active: 0, pending: 1, none: 2 }
           const list = [...all].sort((a, b) => rank[a.partnership ?? 'none'] - rank[b.partnership ?? 'none'] || a.carrier.name.localeCompare(b.carrier.name))
-          const selected = list.find((c) => c.carrier.id === params.get('id')) ?? list[0]
+          const chosen = list.find((c) => c.carrier.id === opened.id)
+          const selected = chosen ?? list[0]
           return (
             <div className="grid items-start gap-5 @3xl:grid-cols-[320px_minmax(0,1fr)]">
-              <nav aria-label="Carriers" className="rounded-2xl border border-line bg-panel p-2">
+              <nav aria-label="Carriers" className={cn('rounded-2xl border border-line bg-panel p-2', chosen && '@max-3xl:hidden')}>
                 {list.map((c) => (
                   <button
                     key={c.carrier.id} type="button" aria-current={c === selected ? 'true' : undefined}
-                    onClick={() => setParams({ id: c.carrier.id }, { replace: true })}
-                    className={cn('flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left', c === selected ? 'bg-active' : 'hover:bg-hover')}
+                    onClick={() => opened.open(c.carrier.id)}
+                    className={cn('flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left', c === selected ? '@3xl:bg-active' : 'hover:bg-hover')}
                   >
                     <span className="min-w-0"><span className="block truncate font-medium">{c.carrier.name}</span><span className="block text-sm text-muted">{c.offers.length} open offer{c.offers.length === 1 ? '' : 's'}</span></span>
                     <PartnerTag state={c.partnership} />
                   </button>
                 ))}
               </nav>
-              {selected && <CarrierDetail item={selected} />}
+              {selected && (
+                <div className={cn('space-y-4 @3xl:space-y-5', !chosen && '@max-3xl:hidden')}>
+                  <BackToList onClick={opened.close}>All carriers</BackToList>
+                  <CarrierDetail item={selected} />
+                </div>
+              )}
             </div>
           )
         }}
@@ -50,9 +56,9 @@ export function CarriersPage() {
 
 function CarrierDetail({ item: { carrier: c, offers, partnership } }: { item: DirectoryItem }) {
   const ask = useAction(requestPartnership, () => toast.success(`Request sent to ${c.name}.`))
-  const outside = 'inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-hover'
+  const outside = 'inline-flex h-9 pointer-coarse:h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-hover'
   return (
-    <div className="space-y-5">
+    <>
       <Card
         title={c.name}
         action={partnership ? <PartnerTag state={partnership} /> : <Button size="sm" variant="primary" busy={ask.isPending} onClick={() => ask.mutate(c.id)}>Request dedicated service</Button>}
@@ -73,7 +79,7 @@ function CarrierDetail({ item: { carrier: c, offers, partnership } }: { item: Di
       </Card>
       {offers.length > 0 && <div className="grid items-start gap-5 @6xl:grid-cols-2">{offers.map((o) => <OfferCard key={o.id} offer={o} />)}</div>}
       {!offers.length && <Card><p className="text-muted">This carrier has no open offers right now.</p></Card>}
-    </div>
+    </>
   )
 }
 

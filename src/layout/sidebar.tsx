@@ -6,7 +6,7 @@ import { DropdownMenu } from 'radix-ui'
 import { NavLink } from 'react-router'
 import { getCarrierSummary } from '@/api/carrier'
 import { listCarriers, listDrivers } from '@/api/recruiter'
-import { Tag } from '@/components/ui'
+import { iconButton, Tag } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useMe, useSessionActions } from './session'
 
@@ -45,7 +45,7 @@ function useCarrierNav(enabled: boolean): { items: Item[]; status: string } {
 }
 
 const menu = 'z-50 max-h-[70dvh] w-64 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-lg'
-const menuItem = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-highlighted:bg-hover'
+const menuItem = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-highlighted:bg-hover pointer-coarse:min-h-11'
 
 /** `floating` is the version that slides out over the page while the sidebar is collapsed. */
 export function Sidebar({ floating, onToggle, onNavigate }: { floating?: boolean; onToggle?: () => void; onNavigate?: () => void }) {
@@ -62,7 +62,7 @@ export function Sidebar({ floating, onToggle, onNavigate }: { floating?: boolean
       to={to}
       end={to === '/'}
       onClick={onNavigate}
-      className={({ isActive }) => cn('flex h-10 items-center gap-3.5 rounded-xl px-4 font-medium transition-colors', isActive ? 'bg-active text-ink' : 'text-muted hover:bg-hover')}
+      className={({ isActive }) => cn('flex h-10 items-center gap-3.5 rounded-xl px-4 pointer-coarse:h-11 font-medium transition-colors', isActive ? 'bg-active text-ink' : 'text-muted hover:bg-hover')}
     >
       <Icon className="size-[19px] shrink-0" strokeWidth={1.8} aria-hidden />
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -88,14 +88,14 @@ export function Sidebar({ floating, onToggle, onNavigate }: { floating?: boolean
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
         {onToggle && (
-          <button type="button" data-sidebar-toggle aria-label={floating ? 'Keep sidebar open' : 'Collapse sidebar'} onClick={onToggle} className="grid size-9 shrink-0 place-items-center rounded-xl text-muted hover:bg-hover">
+          <button type="button" data-sidebar-toggle aria-label={floating ? 'Keep sidebar open' : 'Collapse sidebar'} onClick={onToggle} className={cn(iconButton, 'text-muted')}>
             {floating ? <ChevronsRight className="size-[18px]" /> : <ChevronsLeft className="size-[18px]" />}
           </button>
         )}
       </div>
 
       <DropdownMenu.Root>
-        <DropdownMenu.Trigger className="mt-2.5 flex h-10 items-center gap-3 rounded-xl border border-line bg-panel px-4 text-sm font-medium hover:bg-hover">
+        <DropdownMenu.Trigger className="mt-2.5 flex h-10 shrink-0 pointer-coarse:h-11 items-center gap-3 rounded-xl border border-line bg-panel px-4 text-sm font-medium hover:bg-hover">
           <Truck className="size-[18px] shrink-0 text-muted" strokeWidth={1.8} aria-hidden />
           <span className="min-w-0 flex-1 truncate text-left">{workspace.name}</span>
           <ChevronsUpDown className="size-3.5 shrink-0 text-muted" aria-hidden />

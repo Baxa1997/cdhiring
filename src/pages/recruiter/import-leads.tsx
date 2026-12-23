@@ -33,7 +33,7 @@ export function ImportLeads({ onDone, onSkip, skipLabel }: { onDone: () => void;
           placeholder={'Driver name, Phone, Email, State\nPat Lee, (713) 555-0101, pat@example.com, TX'}
         />
       </Field>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Button variant="primary" disabled={!text.trim()} busy={run.isPending} onClick={() => void start(() => parseText(text))}>Import drivers</Button>
         <Button onClick={() => file.current?.click()}><FileSpreadsheet className="size-4" aria-hidden />Choose CSV or XLSX</Button>
         <input

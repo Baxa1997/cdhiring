@@ -1,7 +1,7 @@
 import { Kanban } from 'lucide-react'
 import { declineDriver, movePipeline } from '@/api/carrier'
 import { useAction } from '@/api/hooks'
-import { HiringBoards } from '@/components/kanban'
+import { HiringBoards, MoveHint } from '@/components/kanban'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, Confirm, Empty } from '@/components/ui'
 import { driverIds } from '@/domain/driver'
@@ -20,7 +20,7 @@ export function PipelinePage() {
           <Card><Empty icon={Kanban} title="No drivers in hiring">Drivers appear here with their contact details once the recruiter confirms your request.</Empty></Card>
         ) : (
           <>
-            <p className="text-muted">Drag a card or use its arrows. The recruiter sees every change.</p>
+            <p className="text-muted"><MoveHint /> The recruiter sees every change.</p>
             <HiringBoards
               onMove={(driverId, stage) => move.mutate({ driverId, stage })}
               items={items.map(({ application, driver, offerTitle, recruiterName, contacts }) => ({

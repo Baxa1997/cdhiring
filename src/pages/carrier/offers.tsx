@@ -12,7 +12,8 @@ import {
   CDL_CLASSES, DRIVER_TYPES, ENDORSEMENTS, LEVELS, LOADS, PAY_UNITS, ROUTES, SAP_STATUSES,
   type Level, type Offer, type PayUnit, type RequirementKey,
 } from '@/domain/types'
-import { Page, Toolbar } from '@/layout/app-layout'
+import { ActionBar, Page, Toolbar } from '@/layout/app-layout'
+import { cn } from '@/lib/cn'
 import { NewOffer } from './new-offer'
 import { useOffers } from './queries'
 
@@ -51,9 +52,9 @@ function Editor({ saved }: { saved: Offer }) {
   const save = useAction(saveOffer, () => { setDraft(null); toast.success('Offer saved.') })
 
   const row = (key: RequirementKey, label: string, control: ReactNode) => (
-    <div key={key} className="grid gap-3 py-4 first:pt-0 last:pb-0 @3xl:grid-cols-[180px_minmax(0,1fr)_150px] @3xl:items-center">
+    <div key={key} className="grid grid-cols-[minmax(0,1fr)_8.75rem] items-center gap-3 py-4 first:pt-0 last:pb-0 @3xl:grid-cols-[180px_minmax(0,1fr)_150px]">
       <p className="font-medium">{label}</p>
-      {control}
+      <div className="order-last col-span-2 @3xl:order-none @3xl:col-span-1">{control}</div>
       <Select aria-label={`${label}, importance`} value={o.levels[key]} onChange={(e) => set({ levels: { ...o.levels, [key]: e.target.value as Level } })}>
         {LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
       </Select>
@@ -69,11 +70,11 @@ function Editor({ saved }: { saved: Offer }) {
         <Card title="Offer" className="@5xl:sticky @5xl:top-5">
           <div className="space-y-5">
             <Field label="Title"><Input value={o.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
               <div><p className="mb-1.5 text-sm font-medium">Status</p><Choice label="Status" value={o.active ? 'on' : 'off'} onChange={(v) => set({ active: v === 'on' })} options={[{ id: 'on', label: 'Hiring' }, { id: 'off', label: 'Paused' }]} /></div>
               <Field label="Openings"><Input type="number" min={0} value={o.openings} onChange={(e) => set({ openings: Math.max(0, Math.floor(Number(e.target.value))) })} /></Field>
             </div>
-            <div><p className="mb-1.5 text-sm font-medium">Driver type</p><Choice label="Driver type" options={DRIVER_TYPES} value={o.type} onChange={(type) => set({ type })} /></div>
+            <div><p className="mb-1.5 text-sm font-medium">Driver type</p><Choice grid label="Driver type" options={DRIVER_TYPES} value={o.type} onChange={(type) => set({ type })} /></div>
             <div><p className="mb-1.5 text-sm font-medium">CDL classes accepted</p><Checks label="CDL classes accepted" options={CDL_CLASSES} value={o.classes} onChange={(classes) => set({ classes })} /></div>
           </div>
         </Card>
@@ -104,10 +105,10 @@ function Editor({ saved }: { saved: Offer }) {
           </div>
         </Card>
       </div>
-      <div className="sticky bottom-0 z-10 flex justify-end gap-2 rounded-2xl border border-line bg-panel p-3 shadow-lg">
+      <ActionBar className={cn(!draft && 'max-lg:hidden')}>
         {draft && <Button variant="ghost" onClick={() => setDraft(null)}>Discard</Button>}
         <Button variant="primary" disabled={!draft} busy={save.isPending} onClick={() => save.mutate(o)}>{draft ? 'Save offer' : 'Saved'}</Button>
-      </div>
+      </ActionBar>
     </div>
   )
 }

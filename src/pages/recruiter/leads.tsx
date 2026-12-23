@@ -33,7 +33,7 @@ export function LeadsPage() {
       title="Leads"
       actions={
         <>
-          <Button size="sm" onClick={() => setDialog('import')}><Upload className="size-4" aria-hidden />Import</Button>
+          <Button size="sm" className="max-sm:w-11 max-sm:px-0" aria-label="Import" onClick={() => setDialog('import')}><Upload className="size-4" aria-hidden /><span className="max-sm:hidden">Import</span></Button>
           <Button size="sm" variant="primary" onClick={() => setDialog('add')}><Plus className="size-4" aria-hidden />Add driver</Button>
         </>
       }
@@ -74,9 +74,9 @@ function AddDriver({ onCreated }: { onCreated: (id: string) => void }) {
   const create = useAction(createDriver, onCreated)
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); create.mutate({ name: name.trim(), phone: phone.trim() }) }}>
-      <Field label="Driver name"><Input required value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="Phone number"><Input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-      <Button type="submit" variant="primary" busy={create.isPending} disabled={!name.trim() || !phone.trim()}>Add and open profile</Button>
+      <Field label="Driver name"><Input required autoComplete="off" autoCapitalize="words" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Phone number"><Input required type="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+      <Button type="submit" variant="primary" className="w-full sm:w-auto" busy={create.isPending} disabled={!name.trim() || !phone.trim()}>Add and open profile</Button>
     </form>
   )
 }

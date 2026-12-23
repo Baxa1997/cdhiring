@@ -14,11 +14,11 @@ import { useMe, useSessionActions } from '@/layout/session'
 
 function AuthCard({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
   return (
-    <main className="flex min-h-dvh flex-col items-center px-4 py-10 sm:justify-center">
+    <main className="flex min-h-dvh flex-col items-center px-4 py-8 sm:justify-center sm:py-10">
       <p className="mb-7 flex items-center gap-2.5 text-lg font-bold">
         <span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><Truck className="size-5" aria-hidden /></span>cdlhiring.ai
       </p>
-      <div className="w-full max-w-[440px] rounded-2xl border border-line bg-panel p-6 sm:p-7">
+      <div className="w-full max-w-[440px] rounded-2xl border border-line bg-panel p-5 sm:p-7">
         <h1 className="text-xl font-semibold">{title}</h1>
         <p className="mt-1 mb-6 text-muted">{subtitle}</p>
         {children}
@@ -27,7 +27,7 @@ function AuthCard({ title, subtitle, children, footer }: { title: string; subtit
     </main>
   )
 }
-const textLink = 'font-semibold text-ink underline underline-offset-4'
+const textLink = 'inline-block py-3 -my-3 font-semibold text-ink underline underline-offset-4'
 
 /** Also for a Supabase database that holds supabase/seed.sql. */
 const showDemo = isDemo || import.meta.env.VITE_DEMO_LOGIN === 'true'

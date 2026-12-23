@@ -60,7 +60,7 @@ function Dashboard({ drivers, submissions }: { drivers: DriverListItem[]; submis
                 <li key={key}>
                   <Link to={to} className="flex items-center gap-3.5 rounded-xl px-2 py-2.5 hover:bg-hover">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-canvas"><Icon className="size-4 text-muted" aria-hidden /></span>
-                    <span className="min-w-0 flex-1"><strong className="block truncate font-semibold">{title}</strong><span className="block text-sm text-muted">{text}</span></span>
+                    <span className="min-w-0 flex-1"><strong className="block font-semibold">{title}</strong><span className="block text-sm text-muted">{text}</span></span>
                     <ChevronRight className="size-4 text-muted" aria-hidden />
                   </Link>
                 </li>
@@ -68,7 +68,7 @@ function Dashboard({ drivers, submissions }: { drivers: DriverListItem[]; submis
             </ul>
           ) : <Empty icon={CircleCheck} title="All caught up" />}
         </Card>
-        <Card title="In hiring" action={<Link to="/submissions" className="text-sm font-semibold underline-offset-4 hover:underline">Open board</Link>}>
+        <Card title="In hiring" action={<Link to="/submissions" className="-my-3 py-3 text-sm font-semibold underline-offset-4 hover:underline">Open board</Link>}>
           {active.length
             ? <Rows rows={active.map((s) => ({ label: `${s.driver.name}, ${s.carrierName}`, value: stagesFor(s.driver.type)[s.application.stage] }))} />
             : <p className="text-sm text-muted">No driver is in the hiring process right now.</p>}

@@ -1,4 +1,4 @@
-import { ArrowLeft, Lock } from 'lucide-react'
+import { ArrowRight, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -9,12 +9,14 @@ import {
 } from '@/api/recruiter'
 import { ChecksTable } from '@/components/checks-table'
 import { QueryView } from '@/components/query-view'
-import { Button, Card, Confirm, DriverId, Pill, Rows, Tag } from '@/components/ui'
+import { Button, Card, Confirm, DriverId, Pill, Rows, Tabs, Tag } from '@/components/ui'
 import { driverIds, followUp, formatPay, progress, publicRows, stagesFor } from '@/domain/driver'
 import { DIRECT_APPLY_SCORE, missedMusts } from '@/domain/matching'
 import { STATUS_LABEL, type Driver, type MissedStatus } from '@/domain/types'
-import { Page } from '@/layout/app-layout'
+import { ActionBar, Page, Toolbar } from '@/layout/app-layout'
+import { cn } from '@/lib/cn'
 import { formatDay, isoDay } from '@/lib/date'
+import { useGoBack } from '@/lib/navigation'
 import { DriverForm } from './driver-form'
 import { useDriver } from './queries'
 
@@ -23,17 +25,13 @@ const listPath = (d: Driver) => (d.status === 'open' ? '/open-to-work' : d.statu
 export function DriverPage() {
   const { id = '' } = useParams()
   const query = useDriver(id)
-  const navigate = useNavigate()
   const d = query.data?.driver
+  const goBack = useGoBack(d ? listPath(d) : '/leads')
   return (
     <Page
-      title={
-        <span className="flex min-w-0 items-center gap-2">
-          <button type="button" aria-label="Back to list" onClick={() => void navigate(d ? listPath(d) : '/leads')} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-hover"><ArrowLeft className="size-[18px]" /></button>
-          <span className="truncate">{d ? d.people.map((p) => p.name || 'Unnamed driver').join(' & ') : 'Driver'}</span>
-        </span>
-      }
-      actions={d && <><DriverId>{driverIds(d)}</DriverId><Tag>{STATUS_LABEL[d.status]}</Tag></>}
+      back={goBack}
+      title={d ? d.people.map((p) => p.name || 'Unnamed driver').join(' & ') : 'Driver'}
+      meta={d && <><DriverId>{driverIds(d)}</DriverId><Tag>{STATUS_LABEL[d.status]}</Tag></>}
     >
       <QueryView query={query}>{(detail) => <Profile key={detail.driver.id} detail={detail} />}</QueryView>
     </Page>
@@ -44,6 +42,8 @@ function Profile({ detail }: { detail: DriverDetail }) {
   const { driver: d, application } = detail
   const navigate = useNavigate()
   const [draft, setDraft] = useState<DriverPatch | null>(null)
+  // One column at a time on small screens. Once the profile is out, the next step matters more.
+  const [view, setView] = useState<'profile' | 'next'>(d.status === 'open' || application ? 'next' : 'profile')
   const value: DriverPatch = draft ?? { type: d.type, people: d.people, profile: d.profile, consent: d.consent }
   const { missing, total } = progress(value)
   const follow = followUp(d, isoDay())
@@ -70,74 +70,85 @@ function Profile({ detail }: { detail: DriverDetail }) {
   }
   const outcome = async (run: () => void) => { if (await saved()) run() }
 
+  const callOutcome = (
+    <Card title="Call outcome">
+      {follow === 'due' && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Follow-up call due today. If there is no answer again, this lead is closed.</p>}
+      {follow === 'exhausted' ? (
+        <p className="text-sm text-muted">No answer after the follow-up. This lead is closed and can only be deleted.</p>
+      ) : (
+        <>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas p-3.5 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={value.consent} onChange={(e) => setDraft({ ...value, consent: e.target.checked })} />
+            The driver agreed to share an anonymous profile with carriers
+          </label>
+          {d.status !== 'open' && (
+            <>
+              <Button variant="primary" className="mt-4 w-full" disabled={!ready} busy={busy} onClick={() => void outcome(() => open.mutate(d.id))}>Open to work</Button>
+              {!ready && <p className="mt-2 text-sm text-muted">{missing.length ? `Still missing: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}.` : 'The driver has to agree first.'}</p>}
+            </>
+          )}
+          <p className="mt-5 mb-2 text-sm font-medium">Did not reach the driver or got a no?</p>
+          <div className="flex flex-wrap gap-2">
+            {(['voicemail', 'no_answer', 'not_interested'] as MissedStatus[]).map((s) => (
+              <Pill key={s} selected={d.status === s} disabled={busy} onClick={() => void outcome(() => missed.mutate({ id: d.id, status: s }))}>{STATUS_LABEL[s]}</Pill>
+            ))}
+          </div>
+        </>
+      )}
+    </Card>
+  )
+
   return (
-    <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
-      <div className="space-y-5">
-        <DriverForm value={value} typeLocked={d.status === 'applied'} onChange={setDraft} />
-        {Object.keys(d.extra).length > 0 && <Card title="From the imported sheet"><Rows wide rows={Object.entries(d.extra).map(([label, v]) => ({ label, value: v }))} /></Card>}
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-3 pl-5 shadow-lg">
-          <div className="min-w-40 flex-1">
-            <p className="text-sm font-medium">{total - missing.length} of {total} answers filled</p>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-active"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${((total - missing.length) / total) * 100}%` }} /></div>
-          </div>
-          <div className="flex gap-2">
-            {draft && <Button variant="ghost" onClick={() => setDraft(null)}>Discard</Button>}
-            <Button variant="primary" disabled={!draft} busy={save.isPending} onClick={() => void saved().then((ok) => ok && toast.success('Saved.'))}>{draft ? 'Save' : 'Saved'}</Button>
-          </div>
-        </div>
-      </div>
-
-      <aside className="space-y-5">
-        {application ? <Submission detail={detail} /> : (
-          <Card title="Call outcome">
-            {follow === 'due' && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Follow-up call due today. If there is no answer again, this lead is closed.</p>}
-            {follow === 'exhausted' ? (
-              <p className="text-sm text-muted">No answer after the follow-up. This lead is closed and can only be deleted.</p>
-            ) : (
-              <>
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas p-3.5 text-sm">
-                  <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={value.consent} onChange={(e) => setDraft({ ...value, consent: e.target.checked })} />
-                  The driver agreed to share an anonymous profile with carriers
-                </label>
-                {d.status !== 'open' && (
-                  <>
-                    <Button variant="primary" className="mt-4 w-full" disabled={!ready} busy={busy} onClick={() => void outcome(() => open.mutate(d.id))}>Open to work</Button>
-                    {!ready && <p className="mt-2 text-sm text-muted">{missing.length ? `Still missing: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}.` : 'The driver has to agree first.'}</p>}
-                  </>
-                )}
-                <p className="mt-5 mb-2 text-sm font-medium">Did not reach the driver or got a no?</p>
-                <div className="flex flex-wrap gap-2">
-                  {(['voicemail', 'no_answer', 'not_interested'] as MissedStatus[]).map((s) => (
-                    <Pill key={s} selected={d.status === s} disabled={busy} onClick={() => void outcome(() => missed.mutate({ id: d.id, status: s }))}>{STATUS_LABEL[s]}</Pill>
-                  ))}
-                </div>
-              </>
-            )}
-          </Card>
-        )}
-
-        {d.status === 'open' && (
-          <OfferList
-            title="Interested carriers" driver={d} options={detail.interested} unsaved={!!draft} rejectable
-            empty={detail.alerted.length ? `Visible to ${detail.alerted.join(', ')}. Carriers that ask for contact details appear here.` : 'No carrier reaches a 90% fit yet.'}
-          />
-        )}
-        {!application && follow !== 'exhausted' && ready && !draft && (
-          <OfferList title="Your dedicated carriers" driver={d} options={detail.dedicated.filter((x) => !detail.interested.some((i) => i.offer.id === x.offer.id))} unsaved={false} empty="No other dedicated carrier is hiring this driver type for these loads." />
-        )}
-        {detail.publicProfile && (
-          <Card title="What carriers see">
-            <p className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted"><Lock className="size-4 shrink-0" aria-hidden />Name, phone and email stay hidden until you apply.</p>
-            <Rows rows={publicRows(detail.publicProfile)} />
-          </Card>
-        )}
-        <Confirm
-          trigger={<Button variant="danger" busy={remove.isPending}>Delete profile</Button>}
-          title="Delete this profile?" description="The driver's answers, matches and submissions are removed. This cannot be undone." action="Delete profile" danger
-          onConfirm={() => remove.mutate(d.id)}
+    <>
+      <Toolbar className="@4xl:hidden">
+        <Tabs
+          label="Part of the profile" value={view} onChange={setView}
+          items={[{ id: 'profile', label: 'Profile' }, { id: 'next', label: application ? 'Hiring' : d.status === 'open' ? 'Carriers' : 'Call outcome', count: detail.interested.length || undefined }]}
         />
-      </aside>
-    </div>
+      </Toolbar>
+      <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+        <div className={cn('space-y-4 sm:space-y-5', view !== 'profile' && '@max-4xl:hidden')}>
+          <DriverForm value={value} typeLocked={d.status === 'applied'} onChange={setDraft} />
+          {Object.keys(d.extra).length > 0 && <Card title="From the imported sheet"><Rows wide rows={Object.entries(d.extra).map(([label, v]) => ({ label, value: v }))} /></Card>}
+          {!application && d.status !== 'open' && (
+            <Button className="w-full @4xl:hidden" onClick={() => { setView('next'); window.scrollTo(0, 0) }}>Continue to call outcome<ArrowRight className="size-4" aria-hidden /></Button>
+          )}
+        </div>
+
+        <aside className={cn('space-y-4 sm:space-y-5', view !== 'next' && '@max-4xl:hidden')}>
+          {application ? <Submission detail={detail} /> : d.status !== 'open' && callOutcome}
+          {d.status === 'open' && (
+            <OfferList
+              title="Interested carriers" driver={d} options={detail.interested} unsaved={!!draft} rejectable
+              empty={detail.alerted.length ? `Visible to ${detail.alerted.join(', ')}. Carriers that ask for contact details appear here.` : 'No carrier reaches a 90% fit yet.'}
+            />
+          )}
+          {!application && follow !== 'exhausted' && ready && !draft && (
+            <OfferList title="Your dedicated carriers" driver={d} options={detail.dedicated.filter((x) => !detail.interested.some((i) => i.offer.id === x.offer.id))} unsaved={false} empty="No other dedicated carrier is hiring this driver type for these loads." />
+          )}
+          {!application && d.status === 'open' && callOutcome}
+          {detail.publicProfile && (
+            <Card title="What carriers see">
+              <p className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted"><Lock className="size-4 shrink-0" aria-hidden />Name, phone and email stay hidden until you apply.</p>
+              <Rows rows={publicRows(detail.publicProfile)} />
+            </Card>
+          )}
+          <Confirm
+            trigger={<Button variant="danger" busy={remove.isPending}>Delete profile</Button>}
+            title="Delete this profile?" description="The driver's answers, matches and submissions are removed. This cannot be undone." action="Delete profile" danger
+            onConfirm={() => remove.mutate(d.id)}
+          />
+        </aside>
+      </div>
+      <ActionBar className={cn(!draft && 'max-lg:not-tall:static', !draft && view === 'next' && '@max-4xl:hidden')}>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{total - missing.length} of {total}<span className={cn(draft && 'max-sm:hidden')}> answers</span> filled</p>
+          <div className="mt-1.5 h-1.5 max-w-xl overflow-hidden rounded-full bg-active"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${((total - missing.length) / total) * 100}%` }} /></div>
+        </div>
+        {draft && <Button variant="ghost" onClick={() => setDraft(null)}>Discard</Button>}
+        <Button variant="primary" disabled={!draft} busy={save.isPending} onClick={() => void saved().then((ok) => ok && toast.success('Saved.'))}>{draft ? 'Save' : 'Saved'}</Button>
+      </ActionBar>
+    </>
   )
 }
 
@@ -155,7 +166,7 @@ function OfferList({ title, driver, options, empty, unsaved, rejectable }: { tit
               <Tag tone={evaluation.eligible ? 'green' : 'neutral'}>{evaluation.score}% fit</Tag>
             </div>
             {!evaluation.eligible && missedMusts(evaluation).length > 0 && <p className="mt-2 text-sm text-amber-800">Misses a must-have: {missedMusts(evaluation).join(', ').toLowerCase()}</p>}
-            <details className="mt-2 text-sm"><summary className="w-fit font-medium text-muted hover:text-ink">Compare requirements</summary><div className="mt-2"><ChecksTable evaluation={evaluation} driver={driver} offer={offer} /></div></details>
+            <details className="mt-2 text-sm"><summary className="w-fit py-1 font-medium text-muted hover:text-ink pointer-coarse:py-3">Compare requirements</summary><div className="mt-2"><ChecksTable evaluation={evaluation} driver={driver} offer={offer} /></div></details>
             <div className="mt-3 flex flex-wrap gap-2">
               {canApply ? (
                 <Confirm

@@ -3,12 +3,13 @@ import { Link } from 'react-router'
 import type { DriverListItem } from '@/api/recruiter'
 import { DriverId, Input, Tag } from '@/components/ui'
 import { driverIds, followUp, formatMonths, months, progress, typeInfo } from '@/domain/driver'
+import { cn } from '@/lib/cn'
 import { isoDay } from '@/lib/date'
 
 export const SearchBox = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
   <div className="relative w-full sm:w-72">
     <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-    <Input type="search" aria-label="Search drivers" placeholder="Name, phone or driver ID" className="bg-panel pl-10" value={value} onChange={(e) => onChange(e.target.value)} />
+    <Input type="search" enterKeyHint="search" autoComplete="off" aria-label="Search drivers" placeholder="Name, phone or driver ID" className="bg-panel pl-10" value={value} onChange={(e) => onChange(e.target.value)} />
   </div>
 )
 
@@ -23,26 +24,31 @@ function NextStep({ d }: { d: DriverListItem }) {
   return <Tag>{d.type ? `${total - missing.length} of ${total} filled` : 'Needs a call'}</Tag>
 }
 
+const cell = '@4xl:px-5 @4xl:py-3.5'
+
+/** A table where there is room, otherwise one block per driver. */
 export function DriverTable({ drivers }: { drivers: DriverListItem[] }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-line bg-panel">
-      <table className="w-full min-w-[820px] text-left text-sm">
-        <thead className="border-b border-line text-muted">
+      <table className="block w-full text-left text-sm @4xl:table">
+        <thead className="hidden border-b border-line text-muted @4xl:table-header-group">
           <tr>{['Driver', 'Contact', 'Type', 'State', 'Experience', 'Status'].map((h) => <th key={h} className="px-5 py-3 font-medium">{h}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="block divide-y divide-line @4xl:table-row-group">
           {drivers.map((d) => (
-            <tr key={d.id} className="relative transition-colors hover:bg-canvas">
-              <td className="px-5 py-3.5">
+            <tr key={d.id} className="relative flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3.5 transition-colors hover:bg-canvas @4xl:table-row">
+              <td className={cn('min-w-0 flex-1 basis-1/2', cell)}>
                 {/* The link covers the whole row. */}
                 <Link to={`/drivers/${d.id}`} className="font-semibold after:absolute after:inset-0">{d.people.map((p) => p.name || 'Unnamed driver').join(' & ')}</Link>
                 <br /><DriverId>{driverIds(d)}</DriverId>
               </td>
-              <td className="px-5 py-3.5">{d.people[0].phone || '—'}<br /><span className="text-muted">{d.people[0].email || 'No email'}</span></td>
-              <td className="px-5 py-3.5">{d.type ? typeInfo(d.type).label : <span className="text-muted">Not chosen</span>}</td>
-              <td className="px-5 py-3.5">{d.people.map((p) => p.home || '—').join(' / ')}</td>
-              <td className="px-5 py-3.5">{d.people[0].expYears === null ? <span className="text-muted">—</span> : d.people.map((p) => formatMonths(months(p))).join(' / ')}</td>
-              <td className="px-5 py-3.5"><NextStep d={d} /></td>
+              <td className={cn('order-2 w-full @4xl:w-auto', cell)}>
+                <span className="mr-3 inline-block @4xl:mr-0 @4xl:block">{d.people[0].phone || '—'}</span><span className="wrap-anywhere text-muted">{d.people[0].email || 'No email'}</span>
+              </td>
+              <td className={cn('order-3', cell)}>{d.type ? typeInfo(d.type).label : <span className="text-muted">No type yet</span>}</td>
+              <td className={cn('order-4', cell, d.people.every((p) => !p.home) && '@max-4xl:hidden')}>{d.people.map((p) => p.home || '—').join(' / ')}</td>
+              <td className={cn('order-5', cell, d.people[0].expYears === null && '@max-4xl:hidden')}>{d.people[0].expYears === null ? <span className="text-muted">—</span> : d.people.map((p) => formatMonths(months(p))).join(' / ')}</td>
+              <td className={cn('order-1', cell)}><NextStep d={d} /></td>
             </tr>
           ))}
         </tbody>

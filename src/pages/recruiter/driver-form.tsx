@@ -1,5 +1,5 @@
 import type { DriverPatch } from '@/api/recruiter'
-import { Card, Checks, Choice, Input, Pill } from '@/components/ui'
+import { Card, Checks, Choice, Input } from '@/components/ui'
 import { emptyPerson, PERSON_FIELDS, profileFieldsFor, typeInfo, type PersonField, type ProfileField } from '@/domain/driver'
 import { DRIVER_TYPES, type Person, type Profile } from '@/domain/types'
 import { cn } from '@/lib/cn'
@@ -12,7 +12,8 @@ function Control({ field, name, value, onChange }: { field: PersonField | Profil
   if (field.kind === 'number') return <Input type="number" min={0} step="any" aria-label={name} placeholder={field.placeholder} value={(value as number | null) ?? ''} onChange={(e) => onChange(toNumber(e.target.value))} />
   return (
     <Input
-      type={field.kind === 'state' ? 'text' : field.kind} aria-label={name} placeholder={field.placeholder} value={value as string}
+      type={field.kind === 'state' ? 'text' : field.kind} autoComplete="off" autoCapitalize={field.kind === 'state' ? 'characters' : field.key === 'name' ? 'words' : undefined}
+      aria-label={name} placeholder={field.placeholder} value={value as string}
       onChange={(e) => onChange(field.kind === 'state' ? e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) : e.target.value)}
     />
   )
@@ -35,9 +36,7 @@ export function DriverForm({ value, typeLocked, onChange }: { value: DriverPatch
   return (
     <>
       <Card title="Driver type">
-        <div role="group" aria-label="Driver type" className="flex flex-wrap gap-2">
-          {DRIVER_TYPES.map((t) => <Pill key={t.id} selected={value.type === t.id} disabled={typeLocked} onClick={() => chooseType(t.id)}>{t.label}</Pill>)}
-        </div>
+        <Choice grid label="Driver type" options={DRIVER_TYPES} value={value.type ?? ''} disabled={typeLocked} onChange={chooseType} />
       </Card>
       {value.people.map((p, n) => (
         <Card key={n} title={team ? `Driver ${n + 1}` : 'Driver'}>

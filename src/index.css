@@ -12,9 +12,20 @@
   --color-primary: #18181b;
 }
 
+/* A phone held sideways has no height to spare for a fixed header. */
+@custom-variant tall (@media (height >= 30rem));
+
 @layer base {
-  html, body, #root { height: 100%; }
   body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
   button:not(:disabled), select, summary { cursor: pointer; }
+  /* Two quick taps on a button must not zoom the page. */
+  a, button, label, select, summary { touch-action: manipulation; }
+  /* iPhones zoom in on fields with text below 16px. */
+  @media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
+  /* iPhones draw date fields wider than their box otherwise. */
+  input[type='date'] { appearance: none; }
+  /* On small screens, messages stay above the save bar. */
+  :root { --toast-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+  @media (width >= 64rem) { :root { --toast-bottom: 24px; } }
   :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 }

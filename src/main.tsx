@@ -21,7 +21,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <App />
       </BrowserRouter>
-      <Toaster position="bottom-right" richColors />
+      <Toaster position="bottom-right" richColors offset={{ bottom: 'var(--toast-bottom)', right: 24 }} mobileOffset={{ bottom: 'var(--toast-bottom)', left: 16, right: 16 }} />
     </QueryClientProvider>
   </StrictMode>,
 )
