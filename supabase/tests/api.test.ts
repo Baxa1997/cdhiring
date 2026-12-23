@@ -3,12 +3,22 @@ import { Client } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as auth from '@/api/auth'
 import * as carrier from '@/api/carrier'
-import { call, setWorkspaceId, supabase } from '@/api/client'
+import { call, isDemo, setWorkspaceId, supabase } from '@/api/client'
 import * as recruiter from '@/api/recruiter'
+import { database } from '@/demo/client'
 import { isoDay } from '@/lib/date'
 
+// `npm test` runs this file against the demo database, `npm run test:db` against local Supabase.
 // Direct access as the database owner, to prepare data. Local only.
-const db = new Client('postgresql://postgres:postgres@127.0.0.1:54322/postgres')
+const pg = isDemo ? null : new Client('postgresql://postgres:postgres@127.0.0.1:54322/postgres')
+const db = {
+  async query(sql: string, params?: unknown[]): Promise<{ rows: any[] }> {
+    if (pg) return pg.query(sql, params)
+    const demo = await database()
+    if (params) return demo.query(sql, params)
+    return { rows: (await demo.exec(sql)).at(-1)?.rows ?? [] }
+  },
+}
 const seed = readFileSync(new URL('../seed.sql', import.meta.url), 'utf8')
 
 const ws = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`
@@ -27,7 +37,7 @@ const edit = async (id: string, change: (d: recruiter.DriverPatch) => void) => {
 }
 
 beforeAll(async () => {
-  await db.connect()
+  await pg?.connect()
   // The seed creates the demo login again, with its original password.
   await db.query(`delete from auth.users where email like '%@test.example' or email = 'demo@example.com'`)
   // A second, unrelated recruiter and an unverified carrier.
@@ -40,12 +50,12 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await db.query(`delete from auth.users where email like '%@test.example'`)
-  await db.end()
+  await pg?.end()
 })
 beforeEach(async () => {
   await db.query('begin; truncate app.drivers, app.offers, app.interests, app.applications, app.partnerships, app.access_log; delete from app.workspaces where id::text like \'00000000-0000-4000-9000-%\'')
-  await db.query(`${seed.replace(/create function pg_temp/g, 'create or replace function pg_temp')}; commit`)
-  if ((await supabase.auth.getUser()).data.user?.email !== demo.email) await auth.login(demo)
+  await db.query(`${seed}; commit`)
+  if ((await auth.getMe())?.user.email !== demo.email) await auth.login(demo)
   setWorkspaceId(RECRUITER)
 })
 
@@ -53,7 +63,7 @@ describe('access', () => {
   it('rejects a wrong password', async () => {
     await expect(auth.login({ ...demo, password: 'nope' })).rejects.toThrow('incorrect')
   })
-  it('hides the tables from the API', async () => {
+  it.skipIf(isDemo)('hides the tables from the API', async () => {
     for (const schema of ['public', 'app'] as const) {
       const { data, error } = await supabase.schema(schema as 'public').from('drivers').select()
       expect(error).toBeTruthy()

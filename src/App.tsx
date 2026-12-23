@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router'
-import { isConfigured } from '@/api/client'
+import { isDemo, isMisconfigured } from '@/api/client'
 import { AppLayout } from '@/layout/app-layout'
 import { useSession } from '@/layout/session'
 import { ForgotPasswordPage, LoadFailedPage, LoginPage, NewPasswordPage, NoWorkspacePage, NotConfiguredPage, SignupPage, VerificationPage } from '@/pages/auth'
@@ -21,8 +21,9 @@ import { SettingsPage } from '@/pages/settings'
 export function App() {
   const session = useSession()
   const location = useLocation()
-  if (!isConfigured) return <NotConfiguredPage />
-  if (session.isPending) return null
+  if (isMisconfigured) return <NotConfiguredPage />
+  // Only the first visit to the demo takes long enough to notice.
+  if (session.isPending) return isDemo ? <p role="status" className="grid min-h-dvh place-items-center text-muted">Preparing the demo…</p> : null
   if (session.isError) return <LoadFailedPage message={session.error.message} onRetry={() => void session.refetch()} />
   const me = session.data
 

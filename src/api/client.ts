@@ -1,11 +1,17 @@
 import { createClient } from '@supabase/supabase-js'
+import { demoClient } from '@/demo/client'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
-export const isConfigured = !!url && !!key
+/** Without Supabase settings the app runs on sample data in this browser. */
+export const isDemo = !url && !key
+/** Only one of the two is set: a mistake that must not silently show the demo. */
+export const isMisconfigured = !isDemo && !(url && key)
 
 /** The publishable key is meant for browsers. Never put a secret or service_role key here. */
-export const supabase = createClient(url || 'http://localhost', key || 'missing')
+export const supabase = isDemo
+  ? (demoClient as unknown as ReturnType<typeof createClient>)
+  : createClient(url || 'http://localhost', key || 'missing')
 
 const WORKSPACE_KEY = 'cdlhiring.workspace'
 const storage = typeof localStorage === 'undefined' ? null : localStorage

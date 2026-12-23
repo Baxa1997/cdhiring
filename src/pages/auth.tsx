@@ -6,7 +6,9 @@ import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { login, requestPasswordReset, setPassword, signup } from '@/api/auth'
+import { isDemo } from '@/api/client'
 import { useAction } from '@/api/hooks'
+import { approveDemoCarrier } from '@/demo/client'
 import { Button, Choice, Field, Input } from '@/components/ui'
 import { useMe, useSessionActions } from '@/layout/session'
 
@@ -27,8 +29,8 @@ function AuthCard({ title, subtitle, children, footer }: { title: string; subtit
 }
 const textLink = 'font-semibold text-ink underline underline-offset-4'
 
-/** Only for databases that hold supabase/seed.sql. */
-const showDemo = import.meta.env.VITE_DEMO_LOGIN === 'true'
+/** Also for a Supabase database that holds supabase/seed.sql. */
+const showDemo = isDemo || import.meta.env.VITE_DEMO_LOGIN === 'true'
 
 const loginSchema = z.object({ email: z.email('Enter a valid email address.'), password: z.string().min(1, 'Enter your password.') })
 
@@ -46,7 +48,7 @@ export function LoginPage() {
         <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" placeholder="you@company.com" aria-invalid={!!errors.email} {...register('email')} /></Field>
         <Field label="Password" error={errors.password?.message ?? signIn.error?.message}><Input type="password" autoComplete="current-password" aria-invalid={!!errors.password} {...register('password')} /></Field>
         <Button type="submit" variant="primary" className="w-full" busy={signIn.isPending}>Sign in</Button>
-        <p className="text-center text-sm"><Link className={textLink} to="/forgot-password">Forgot password?</Link></p>
+        {!isDemo && <p className="text-center text-sm"><Link className={textLink} to="/forgot-password">Forgot password?</Link></p>}
       </form>
       {showDemo && <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-line bg-canvas py-3 pr-3 pl-4 text-sm">
         <span><strong className="font-semibold">Demo account</strong><br /><span className="text-muted">Recruiter and carrier workspaces</span></span>
@@ -93,7 +95,7 @@ export function SignupPage() {
           </div>
         )}
         <Field label="Work email" error={errors.email?.message}><Input type="email" autoComplete="email" {...register('email')} /></Field>
-        <Field label="Password" error={errors.password?.message} hint="At least 8 characters."><Input type="password" autoComplete="new-password" {...register('password')} /></Field>
+        <Field label="Password" error={errors.password?.message} hint={isDemo ? 'Demo: the account exists in this browser only. Do not use a real password.' : 'At least 8 characters.'}><Input type="password" autoComplete="new-password" {...register('password')} /></Field>
         <Button type="submit" variant="primary" className="w-full" busy={create.isPending}>{kind === 'carrier' ? 'Send for verification' : 'Create account'}</Button>
       </form>
     </AuthCard>
@@ -138,9 +140,13 @@ const SignOut = () => {
 
 export function VerificationPage() {
   const { workspace } = useMe()
+  const approve = useAction(approveDemoCarrier)
   return (
     <AuthCard title="Verification pending" subtitle={`We are checking the USDOT and MC numbers of ${workspace.name}. Driver profiles stay hidden until this is done.`}>
-      <SignOut />
+      <div className="flex gap-2">
+        {isDemo && <Button variant="primary" busy={approve.isPending} onClick={() => approve.mutate(workspace.id)}>Demo: approve</Button>}
+        <SignOut />
+      </div>
     </AuthCard>
   )
 }
@@ -150,7 +156,7 @@ export const LoadFailedPage = ({ message, onRetry }: { message: string; onRetry:
   <AuthCard title="Could not load your account" subtitle={message}><div className="flex gap-2"><Button variant="primary" onClick={onRetry}>Try again</Button><SignOut /></div></AuthCard>
 )
 export const NotConfiguredPage = () => (
-  <AuthCard title="Supabase is not connected" subtitle="Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then build again: on Vercel redeploy, on your computer restart the dev server.">
+  <AuthCard title="Supabase is not connected" subtitle="Only one of VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY is set. Set both, or neither for the demo, then build again: on Vercel redeploy, on your computer restart the dev server.">
     <p className="text-sm text-muted">The README explains where to find both.</p>
   </AuthCard>
 )

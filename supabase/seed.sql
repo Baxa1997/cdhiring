@@ -13,8 +13,8 @@ from auth.users where id = '00000000-0000-4000-8000-000000000001'
 on conflict do nothing;
 insert into app.profiles values ('00000000-0000-4000-8000-000000000001', 'Demo User') on conflict do nothing;
 
-create function pg_temp.ws(n int) returns uuid language sql as $$ select ('00000000-0000-4000-9000-' || lpad(n::text, 12, '0'))::uuid $$;
-create function pg_temp.offer(n int) returns uuid language sql as $$ select ('00000000-0000-4000-a000-' || lpad(n::text, 12, '0'))::uuid $$;
+create or replace function pg_temp.ws(n int) returns uuid language sql as $$ select ('00000000-0000-4000-9000-' || lpad(n::text, 12, '0'))::uuid $$;
+create or replace function pg_temp.offer(n int) returns uuid language sql as $$ select ('00000000-0000-4000-a000-' || lpad(n::text, 12, '0'))::uuid $$;
 
 insert into app.workspaces (id, kind, name) values (pg_temp.ws(0), 'recruiter', 'Roadway Recruiting');
 insert into app.workspaces (id, kind, name, base, verified, usdot, mc, contact, telegram, whatsapp, lease)

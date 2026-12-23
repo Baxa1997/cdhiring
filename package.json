@@ -15,6 +15,7 @@
     "test:db": "vitest run --config vitest.db.config.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@fontsource-variable/manrope": "^5.3.2",
     "@hookform/resolvers": "^7.0.26",
     "@supabase/supabase-js": "^2.121.0",

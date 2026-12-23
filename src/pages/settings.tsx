@@ -3,8 +3,10 @@ import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { updateWorkspace } from '@/api/auth'
+import { isDemo } from '@/api/client'
 import { useAction } from '@/api/hooks'
-import { Button, Card, Field, Input, Rows } from '@/components/ui'
+import { Button, Card, Confirm, Field, Input, Rows } from '@/components/ui'
+import { resetDemo } from '@/demo/client'
 import type { CarrierWorkspace, RecruiterWorkspace } from '@/domain/types'
 import { Page } from '@/layout/app-layout'
 import { useMe } from '@/layout/session'
@@ -15,6 +17,7 @@ export function SettingsPage() {
     <Page title="Settings" narrow>
       {workspace.kind === 'carrier' ? <CarrierForm workspace={workspace} /> : <RecruiterForm workspace={workspace} />}
       <Card title="Your account"><Rows rows={[{ label: 'Name', value: user.name }, { label: 'Email', value: user.email }]} /></Card>
+      {isDemo && <DemoReset />}
     </Page>
   )
 }
@@ -57,6 +60,16 @@ function CarrierForm({ workspace: { name, base, telegram, whatsapp, contact, usd
         <Field label="WhatsApp group" error={errors.whatsapp?.message}><Input placeholder="https://" {...register('whatsapp')} /></Field>
         <div className="sm:col-span-2"><Button type="submit" variant="primary" disabled={!isDirty} busy={save.isPending}>Save</Button></div>
       </form>
+    </Card>
+  )
+}
+
+function DemoReset() {
+  const reset = useAction(resetDemo, () => window.location.assign('/login'))
+  return (
+    <Card title="Demo data">
+      <p className="-mt-3 mb-5 text-sm text-muted">Puts the sample data back and removes everything you added in this browser.</p>
+      <Confirm trigger={<Button busy={reset.isPending}>Reset demo</Button>} title="Reset the demo?" description="All your changes in this browser are lost." action="Reset" danger onConfirm={() => reset.mutate(undefined)} />
     </Card>
   )
 }

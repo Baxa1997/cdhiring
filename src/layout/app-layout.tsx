@@ -2,6 +2,7 @@ import { Menu } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { createContext, use, useState, type ReactNode } from 'react'
 import { Outlet } from 'react-router'
+import { isDemo } from '@/api/client'
 import { cn } from '@/lib/cn'
 import { Sidebar } from './sidebar'
 
@@ -11,7 +12,9 @@ export function AppLayout() {
   const [open, setOpen] = useState(false)
   return (
     <OpenMenu value={() => setOpen(true)}>
-      <div className="flex h-dvh">
+      <div className="flex h-dvh flex-col">
+      {isDemo && <p className="shrink-0 border-b border-line bg-panel px-4 py-1.5 text-center text-xs text-muted">Demo with sample data. Changes stay in this browser, so do not enter real driver details.</p>}
+      <div className="flex min-h-0 flex-1">
         <aside className="hidden w-[295px] shrink-0 lg:block"><Sidebar /></aside>
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Portal>
@@ -23,6 +26,7 @@ export function AppLayout() {
           </Dialog.Portal>
         </Dialog.Root>
         <div className="min-w-0 flex-1 lg:py-2.5 lg:pr-2"><Outlet /></div>
+      </div>
       </div>
     </OpenMenu>
   )

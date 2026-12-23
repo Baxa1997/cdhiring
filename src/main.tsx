@@ -5,7 +5,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { Toaster } from 'sonner'
+import { isDemo } from '@/api/client'
+import { database } from '@/demo/client'
 import { App } from './App'
+
+// Starts the demo database while the login page is being read.
+if (isDemo) database().catch(() => {})
 
 // The other side of a hire works on the same data, so open pages refresh regularly.
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchInterval: 30_000 } } })

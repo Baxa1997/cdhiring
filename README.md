@@ -2,23 +2,37 @@
 
 Workspace for hiring CDL truck drivers. Recruiters collect and qualify drivers, carriers describe who they need, and both follow the hiring process on one board.
 
-## Run locally
+## Run the demo
 
-Needs Node 22 and Docker. This starts Supabase on your computer with sample data:
+Needs Node 22, and no Supabase:
 
 ```bash
 npm install
+npm run dev
+```
+
+Sign in with **Demo account → Fill in**. The workspace menu in the sidebar switches between the recruiter and six carriers, so you can play both sides. **Settings → Reset demo** puts the sample data back.
+
+Without Supabase settings the app runs the real database code from `supabase/migrations` in a Postgres inside the browser ([PGlite](https://pglite.dev)). Data stays in that browser: other people and devices do not see it, and there are no emails. Do not enter real driver details.
+
+**To switch to Supabase**, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` and build again. No code changes. Demo data is not carried over.
+
+## Run with local Supabase
+
+Needs Docker:
+
+```bash
 npx supabase start
 cp .env.example .env.local
 npm run dev
 ```
 
-In `.env.local` set the URL to `http://127.0.0.1:54321`, the key to the publishable key that `npx supabase status` prints, and `VITE_DEMO_LOGIN=true`. Then sign in with **Demo account → Fill in**. The workspace menu in the sidebar switches between the recruiter and six carriers, so you can play both sides. Emails, such as password resets, arrive at http://127.0.0.1:54324.
+In `.env.local` set the URL to `http://127.0.0.1:54321`, the key to the publishable key that `npx supabase status` prints, and `VITE_DEMO_LOGIN=true`. Emails, such as password resets, arrive at http://127.0.0.1:54324.
 
 | Command | Checks |
 | --- | --- |
-| `npm test` | Form rules and sheet import |
-| `npm run test:db` | Access rules, matching and hiring against the local database. **Resets its sample data.** |
+| `npm test` | Form rules, sheet import, and access, matching and hiring on the demo database |
+| `npm run test:db` | The same database tests on local Supabase. **Resets its sample data.** |
 | `npm run lint`, `npm run build` | Code style, types and the production build |
 
 ## Connect a hosted Supabase project
@@ -41,7 +55,7 @@ In `.env.local` set the URL to `http://127.0.0.1:54321`, the key to the publisha
 ## Deploy to Vercel
 
 1. In Vercel, choose **Add New → Project** and import this repository. `vercel.json` holds the build and routing settings, so keep the defaults.
-2. Under **Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from Supabase. Leave `VITE_DEMO_LOGIN` out. Never add a secret or `service_role` key: every `VITE_` value is readable in the browser.
+2. For the demo, skip this step and the Supabase part of step 3. Otherwise, under **Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from Supabase. Leave `VITE_DEMO_LOGIN` out. Never add a secret or `service_role` key: every `VITE_` value is readable in the browser.
 3. Deploy, then set the Vercel address in Supabase as described in step 3 above. Otherwise email links lead to the wrong place. To use preview deployments too, add `https://*-YOUR-TEAM.vercel.app/**` as a redirect URL.
 
 The values are built into the site, so redeploy after changing them. Vercel does not touch the database: run `npx supabase db push` first when an update adds a migration. Preview deployments use the same database as production unless you give them a second Supabase project's values.
@@ -84,6 +98,7 @@ Matching is rule-based (`app.evaluate` in `supabase/migrations`): must-haves wei
 | `supabase/migrations` | Tables, access rules, matching and the API functions. |
 | `supabase/tests` | Tests of those rules, run through `src/api`. |
 | `src/api` | Typed calls to the database functions. |
+| `src/demo` | The demo database. Only downloaded when Supabase is not set up. |
 | `src/domain` | Types, driver fields and wording. No React. |
 | `src/pages`, `src/layout`, `src/components` | The interface. |
 
