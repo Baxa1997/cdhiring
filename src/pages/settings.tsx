@@ -32,10 +32,10 @@ const link = z.string().trim().refine((v) => !v || /^https:\/\/\S+$/.test(v), 'S
 
 function RecruiterForm({ workspace }: { workspace: RecruiterWorkspace }) {
   const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm({ resolver: zodResolver(z.object({ name })), defaultValues: { name: workspace.name } })
-  const save = useAction(updateWorkspace, (_, v) => { reset({ name: v.name }); toast.success('Saved.') })
+  const save = useAction(updateWorkspace, () => toast.success('Saved.'))
   return (
     <Card title="Workspace">
-      <form noValidate className="space-y-5" onSubmit={handleSubmit((v) => save.mutate(v))}>
+      <form noValidate className="space-y-5" onSubmit={handleSubmit((v) => save.mutate(v, { onSuccess: () => reset(v) }))}>
         <Field label="Company name" error={errors.name?.message}><Input {...register('name')} /></Field>
         <Button type="submit" variant="primary" disabled={!isDirty} busy={save.isPending}>Save</Button>
       </form>
@@ -44,17 +44,18 @@ function RecruiterForm({ workspace }: { workspace: RecruiterWorkspace }) {
 }
 
 const carrierSchema = z.object({
-  name, base: z.string().trim(), telegram: link, whatsapp: link,
+  base: z.string().trim(), telegram: link, whatsapp: link,
   contact: z.object({ name: z.string().trim().min(1, 'Enter a contact person.'), role: z.string().trim(), phone: z.string().trim(), email: z.email('Enter a valid email address.') }),
 })
 function CarrierForm({ workspace: { name, base, telegram, whatsapp, contact, usdot, mc } }: { workspace: CarrierWorkspace }) {
-  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm({ resolver: zodResolver(carrierSchema), defaultValues: { name, base, telegram, whatsapp, contact } })
+  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm({ resolver: zodResolver(carrierSchema), defaultValues: { base, telegram, whatsapp, contact } })
   const save = useAction(updateWorkspace, () => toast.success('Saved.'))
   return (
     <Card title="Company profile">
-      <p className="-mt-3 mb-5 text-sm text-muted">Recruiters see this in the carrier directory. USDOT {usdot} and MC {mc} are verified and cannot be changed here.</p>
+      <p className="-mt-3 mb-5 text-sm text-muted">Recruiters see this in the carrier directory.</p>
+      <Rows rows={[{ label: 'Company name', value: name }, { label: 'USDOT', value: usdot }, { label: 'MC number', value: mc }]} />
+      <p className="mt-4 mb-6 text-sm text-muted">These three are verified and cannot be changed here. If your company has a new name, contact cdlhiring.ai.</p>
       <form noValidate className="grid gap-5 sm:grid-cols-2" onSubmit={handleSubmit((v) => save.mutate(v, { onSuccess: () => reset(v) }))}>
-        <Field label="Company name" error={errors.name?.message}><Input {...register('name')} /></Field>
         <Field label="Based in"><Input placeholder="City, state" {...register('base')} /></Field>
         <Field label="Contact person" error={errors.contact?.name?.message}><Input {...register('contact.name')} /></Field>
         <Field label="Role"><Input {...register('contact.role')} /></Field>

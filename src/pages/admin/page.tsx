@@ -2,13 +2,13 @@ import { Building2, ExternalLink, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { approveCompany, blockCompany, type Company } from '@/api/admin'
+import { approveCompany, blockCompany, renameCompany, type Company } from '@/api/admin'
 import { useAction } from '@/api/hooks'
 import { PhoneLink } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
 import { SearchBox } from '@/components/search-box'
 import { buttonClass } from '@/components/styles'
-import { BackToList, Button, Card, Confirm, Empty, Field, Modal, Rows, Tabs, Tag, Textarea } from '@/components/ui'
+import { BackToList, Button, Card, Confirm, Empty, Field, Input, Modal, Rows, Tabs, Tag, Textarea } from '@/components/ui'
 import { Page, Toolbar } from '@/layout/app-layout'
 import { cn } from '@/lib/cn'
 import { formatTime } from '@/lib/date'
@@ -85,7 +85,7 @@ function CompanyCard({ company: c, others }: { company: Company; others: Company
     return shared.length ? [`${o.name} (${o.state}) has the same ${shared.join(' and ')} number.`] : []
   }) : []
   return (
-    <Card title={c.name} action={<StateTag company={c} />}>
+    <Card title={c.name} action={carrier && <span className="flex items-center gap-2"><StateTag company={c} /><RenameButton company={c} /></span>}>
       {same.map((text) => <p key={text} className="mb-4 flex gap-2.5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{text}</p>)}
       {c.blockReason && <p className={cn('mb-4 rounded-xl p-3 text-sm break-words whitespace-pre-line', c.state === 'blocked' ? 'bg-red-50 text-red-900' : 'bg-amber-50 text-amber-900')}>{c.state === 'blocked' ? c.blockReason : `Blocked before: ${c.blockReason}`}</p>}
       <Rows wide rows={[
@@ -111,6 +111,27 @@ function CompanyCard({ company: c, others }: { company: Company; others: Company
         </div>
       )}
     </Card>
+  )
+}
+
+function RenameButton({ company: c }: { company: Company }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState(c.name)
+  const rename = useAction(renameCompany, () => { setOpen(false); toast.success('Name changed.') })
+  const changed = name.trim() !== '' && name.trim() !== c.name
+  return (
+    <>
+      <Button size="sm" onClick={() => { setName(c.name); setOpen(true) }}>Rename</Button>
+      <Modal open={open} onOpenChange={setOpen} title={`Rename ${c.name}`} description="Use the name on the FMCSA record. The carrier and its recruiters see the new name at once.">
+        <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); rename.mutate({ id: c.id, name: name.trim() }) }}>
+          <Field label="Company name"><Input maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={!changed} busy={rename.isPending}>Save name</Button>
+          </div>
+        </form>
+      </Modal>
+    </>
   )
 }
 

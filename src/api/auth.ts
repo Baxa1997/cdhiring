@@ -65,5 +65,6 @@ export async function switchWorkspace(id: string) {
 /** Corrects the numbers of a carrier that is not approved, and asks for a new check. */
 export const resubmitCompany = ({ usdot, mc }: { usdot: string; mc: string }) => callWorkspace<void>('resubmit_company', { p_usdot: usdot, p_mc: mc })
 
-export type WorkspacePatch = Pick<Workspace, 'name'> & Partial<Pick<CarrierWorkspace, 'base' | 'contact' | 'telegram' | 'whatsapp'>>
+/** A recruiter's name, or a carrier's profile. Only administrators can rename a carrier. */
+export type WorkspacePatch = Pick<Workspace, 'name'> | Partial<Pick<CarrierWorkspace, 'base' | 'contact' | 'telegram' | 'whatsapp'>>
 export const updateWorkspace = (patch: WorkspacePatch) => callWorkspace<void>('update_workspace', { p_patch: patch })

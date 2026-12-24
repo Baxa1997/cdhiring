@@ -70,6 +70,7 @@ update app.profiles set admin = true where id = (select id from auth.users where
 ```
 
 - **Approve a carrier.** New carriers see nothing until you have compared their USDOT and MC numbers with FMCSA. The page links to the FMCSA record and warns when another company uses the same number. Call the phone number listed at FMCSA, not the one from the sign-up.
+- **Rename a carrier.** Carriers cannot change their own name, because your check covers it.
 - **Block a carrier.** It loses access at once and reads your reason. Drivers in hiring go back to their recruiters; finished placements stay. The carrier can correct its numbers, which puts it back in the queue.
 - **Add a colleague.** Enter the email address. Somebody with an account is in at once. Anybody else signs up with that address and **Join my company**, and is in as soon as the address is confirmed.
 

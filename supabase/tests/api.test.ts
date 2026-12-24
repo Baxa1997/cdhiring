@@ -98,13 +98,13 @@ describe('access', () => {
     await auth.login({ email: 'carrier@test.example', password: 'password1' })
     const me = await auth.getMe()
     expect(me!.workspace).toMatchObject({ kind: 'carrier', verified: false })
-    await auth.updateWorkspace({ name: 'Renamed', verified: true } as auth.WorkspacePatch)
-    expect((await auth.getMe())!.workspace).toMatchObject({ name: 'Renamed', verified: false })
+    await auth.updateWorkspace({ base: 'Reno, NV', verified: true } as auth.WorkspacePatch)
+    expect((await auth.getMe())!.workspace).toMatchObject({ base: 'Reno, NV', verified: false })
     await expect(carrier.listOffers()).rejects.toThrow('not verified')
   })
   it('refuses unsafe links in a company profile', async () => {
     setWorkspaceId(NORTHLINE)
-    await expect(auth.updateWorkspace({ name: 'X', telegram: 'javascript:alert(1)' })).rejects.toThrow()
+    await expect(auth.updateWorkspace({ telegram: 'javascript:alert(1)' })).rejects.toThrow()
   })
   it("refuses another carrier's offer", async () => {
     setWorkspaceId(BLUE_MESA)
@@ -620,6 +620,31 @@ describe('administration', () => {
     await admin.approveCompany(NORTHLINE)
     expect(await company(NORTHLINE)).toMatchObject({ state: 'approved', blockReason: '' })
     expect(await carrier.listOffers()).toHaveLength(2)
+  })
+  it('leaves the name of a carrier to administrators', async () => {
+    const name = async () => (await auth.getMe())!.workspace!.name
+    for (const id of [NORTHLINE, LONE_PINE]) {
+      await admin.addPerson({ id, email: OTHER.email })
+      await auth.login(OTHER)
+      setWorkspaceId(id)
+      const before = await name()
+      await expect(auth.updateWorkspace({ name: 'Blue Mesa Carriers' })).rejects.toThrow('Only cdlhiring.ai')
+      await expect(admin.renameCompany({ id, name: 'Blue Mesa Carriers' })).rejects.toThrow('Only an administrator')
+      // The rest of the profile stays open, also for a page that still sends the old name.
+      await auth.updateWorkspace({ name: before, base: 'Reno, NV' })
+      expect((await auth.getMe())!.workspace).toMatchObject({ name: before, base: 'Reno, NV' })
+      await auth.login(demo)
+      await admin.removePerson({ id, email: OTHER.email })
+    }
+    setWorkspaceId(NORTHLINE)
+    await admin.renameCompany({ id: NORTHLINE, name: ' Northline Freight Inc. ' })
+    expect(await name()).toBe('Northline Freight Inc.')
+    setWorkspaceId(RECRUITER)
+    expect((await recruiter.listCarriers()).map((c) => c.carrier.name)).toContain('Northline Freight Inc.')
+    await expect(admin.renameCompany({ id: NORTHLINE, name: ' ' })).rejects.toThrow('Enter a name')
+    await expect(admin.renameCompany({ id: RECRUITER, name: 'X' })).rejects.toThrow('no longer exists')
+    await auth.updateWorkspace({ name: 'Roadway Recruiting Co.' })
+    expect(await name()).toBe('Roadway Recruiting Co.')
   })
   it('adds a colleague who has an account, and removes them again', async () => {
     expect(await admin.addPerson({ id: RECRUITER, email: ` ${OTHER.email.toUpperCase()} ` })).toBe(true)

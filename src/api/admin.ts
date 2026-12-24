@@ -25,6 +25,8 @@ export interface Company {
 export const listCompanies = () => call<Company[]>('admin_companies')
 export const approveCompany = (id: string) => call<void>('admin_approve', { p_company: id })
 export const blockCompany = ({ id, reason }: { id: string; reason: string }) => call<void>('admin_block', { p_company: id, p_reason: reason })
+/** Carriers cannot do this themselves, because the check covers the name. */
+export const renameCompany = ({ id, name }: { id: string; name: string }) => call<void>('admin_rename', { p_company: id, p_name: name })
 /** Resolves to false when the person has no account yet. They join when they sign up. */
 export const addPerson = ({ id, email }: { id: string; email: string }) => call<boolean>('admin_add_person', { p_company: id, p_email: email })
 export const removePerson = ({ id, email }: { id: string; email: string }) => call<void>('admin_remove_person', { p_company: id, p_email: email })
