@@ -26,7 +26,9 @@ async function open(): Promise<PGliteInterface> {
 
 const failure = (e: unknown) => {
   const { message = 'Unknown error', code = '' } = (e ?? {}) as { message?: string; code?: string }
-  return { message, code }
+  // The worker puts the code in front of the message.
+  const [, sent, text] = /^([0-9A-Z]{5}): ([^]*)$/.exec(message) ?? []
+  return sent ? { message: text, code: sent } : { message, code }
 }
 const session = () => (userId ? { user: { id: userId } } : null)
 

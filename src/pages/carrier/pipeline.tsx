@@ -1,19 +1,19 @@
 import { Kanban } from 'lucide-react'
-import { declineDriver, movePipeline } from '@/api/carrier'
+import { movePipeline } from '@/api/carrier'
 import { useAction } from '@/api/hooks'
 import { HiringBoards, MoveHint } from '@/components/kanban'
 import { PhoneLink } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
-import { Button, Card, Confirm, Empty } from '@/components/ui'
+import { Card, Empty } from '@/components/ui'
 import { driverIds } from '@/domain/driver'
 import { Page } from '@/layout/app-layout'
 import { formatDay } from '@/lib/date'
+import { DeclineButton } from './decline'
 import { usePipeline } from './queries'
 
 export function PipelinePage() {
   const pipeline = usePipeline()
   const move = useAction(movePipeline)
-  const decline = useAction(declineDriver)
   return (
     <Page title="Hiring pipeline">
       <QueryView query={pipeline}>
@@ -32,12 +32,9 @@ export function PipelinePage() {
                     {contacts.map((c) => <p key={c.phone} className="break-words"><PhoneLink phone={c.phone} /><br />{c.email}</p>)}
                     {!application.hiredOn && <p className="text-[13px] text-muted">Contact until {formatDay(application.contactUntil)}</p>}
                   </div>
-                ) : <p className="mt-1.5 text-muted">Contact access has ended.</p>,
+                ) : <p className="mt-1.5 text-muted">Contact access has ended. {recruiterName} can extend it.</p>,
                 actions: !application.hiredOn && (
-                  <Confirm
-                    trigger={<Button size="sm" variant="ghost" className="ml-auto px-2">Decline</Button>} title="Decline this driver?" action="Decline" danger
-                    description="You lose access to the contact details, and the recruiter is told." onConfirm={() => decline.mutate(driver.id)}
-                  />
+                  <DeclineButton driverId={driver.id} name={contacts?.map((c) => c.name).join(' & ') ?? driverIds(driver)} />
                 ),
               }))}
             />

@@ -4,24 +4,25 @@ import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { useAction } from '@/api/hooks'
 import {
-  addNote, applyToOffer, CONTACT_DAYS, deleteDriver, endSubmission, moveSubmission, openToWork, recordMissedCall, rejectInterest, updateDriver,
+  addNote, applyToOffer, CONTACT_DAYS, deleteDriver, openToWork, recordMissedCall, rejectInterest, updateDriver,
   type CarrierOption, type DriverDetail, type DriverPatch,
 } from '@/api/recruiter'
 import { ChecksTable } from '@/components/checks-table'
 import { CallButton } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, Confirm, DriverId, Pill, Rows, Tabs, Tag } from '@/components/ui'
-import { driverIds, followUp, formatPay, progress, publicRows, stagesFor } from '@/domain/driver'
+import { driverIds, followUp, formatPay, progress, publicRows } from '@/domain/driver'
 import { DIRECT_APPLY_SCORE, missedMusts } from '@/domain/matching'
 import { STATUS_LABEL, type Driver, type MissedStatus } from '@/domain/types'
 import { ActionBar, Page, Toolbar } from '@/layout/app-layout'
 import { cn } from '@/lib/cn'
-import { formatDay, isoDay } from '@/lib/date'
+import { isoDay } from '@/lib/date'
 import { useNoteDraft } from '@/lib/drafts'
 import { useGoBack } from '@/lib/navigation'
 import { Calls } from './calls'
 import { DriverForm } from './driver-form'
 import { useDriver } from './queries'
+import { PastSubmissions, Submission } from './submission'
 
 const listPath = (d: Driver) => (d.status === 'open' ? '/open-to-work' : d.status === 'applied' ? '/submissions' : `/leads?tab=${d.status}`)
 
@@ -76,6 +77,9 @@ function Profile({ detail }: { detail: DriverDetail }) {
     }
   }
 
+  /** Dedicated carriers are listed separately, whatever happened before. */
+  const rejected = detail.rejected.filter((x) => !detail.dedicated.some((i) => i.offer.id === x.offer.id))
+
   const callOutcome = (
     <Card title="Call outcome">
       {follow === 'due' && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Follow-up call due today. If there is no answer again, this lead is closed.</p>}
@@ -127,7 +131,7 @@ function Profile({ detail }: { detail: DriverDetail }) {
             {application ? <Submission detail={detail} /> : d.status !== 'open' && callOutcome}
             {d.status === 'open' && (
               <OfferList
-                title="Interested carriers" driver={d} options={detail.interested} unsaved={!!draft} rejectable
+                title="Interested carriers" driver={d} options={detail.interested} unsaved={!!draft} rejectable closed="This offer is no longer open."
                 empty={detail.alerted.length ? `Visible to ${detail.alerted.join(', ')}. Carriers that ask for contact details appear here.` : 'No carrier reaches a 90% fit yet.'}
               />
             )}
@@ -135,9 +139,11 @@ function Profile({ detail }: { detail: DriverDetail }) {
           <Calls driverId={d.id} draft={note} onDraft={setNote} className={cn(view !== 'notes' && '@max-4xl:hidden')} />
           <div className={cn('space-y-4 sm:space-y-5', view !== 'next' && '@max-4xl:hidden')}>
             {!application && follow !== 'exhausted' && ready && !draft && (
-              <OfferList title="Your dedicated carriers" driver={d} options={detail.dedicated.filter((x) => !detail.interested.some((i) => i.offer.id === x.offer.id))} unsaved={false} empty="No other dedicated carrier is hiring this driver type for these loads." />
+              <OfferList title="Your dedicated carriers" driver={d} options={detail.dedicated.filter((x) => !detail.interested.some((i) => i.offer.id === x.offer.id))} unsaved={false} closed={`Applying needs a fit above ${DIRECT_APPLY_SCORE}%.`} empty="No other dedicated carrier is hiring this driver type for these loads." />
             )}
+            {rejected.length > 0 && !draft && <OfferList title="Rejected or withdrawn" driver={d} options={rejected} unsaved={false} empty="" closed="This offer is no longer open." />}
             {!application && d.status === 'open' && callOutcome}
+            {detail.past.length > 0 && <PastSubmissions list={detail.past} />}
             {detail.publicProfile && (
               <Card title="What carriers see">
                 <p className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted"><Lock className="size-4 shrink-0" aria-hidden />Name, phone and email stay hidden until you apply.</p>
@@ -146,7 +152,7 @@ function Profile({ detail }: { detail: DriverDetail }) {
             )}
             <Confirm
               trigger={<Button variant="danger" busy={remove.isPending}>Delete profile</Button>}
-              title="Delete this profile?" description="The driver's answers, notes, matches and submissions are removed. This cannot be undone." action="Delete profile" danger
+              title="Delete this profile?" description={`Answers, contact details, notes and submissions are removed${application && !application.application.declined ? `, also for ${application.carrierName}` : ''}. Placements stay in your list, with the driver's name. This cannot be undone.`} action="Delete profile" danger
               onConfirm={() => remove.mutate(d.id)}
             />
           </div>
@@ -164,14 +170,14 @@ function Profile({ detail }: { detail: DriverDetail }) {
   )
 }
 
-function OfferList({ title, driver, options, empty, unsaved, rejectable }: { title: string; driver: Driver; options: CarrierOption[]; empty: string; unsaved: boolean; rejectable?: boolean }) {
+function OfferList({ title, driver, options, empty, unsaved, rejectable, closed }: { title: string; driver: Driver; options: CarrierOption[]; empty: string; unsaved: boolean; rejectable?: boolean; /** Why applying is not possible. */ closed: string }) {
   const apply = useAction(applyToOffer, () => toast.success('Submitted. The carrier can see the contact details now.'))
   const reject = useAction(rejectInterest)
   return (
     <Card title={title}>
       {!options.length && <p className="text-sm text-muted">{empty}</p>}
       <ul className="divide-y divide-line">
-        {options.map(({ carrier, offer, evaluation, canApply }) => (
+        {options.map(({ carrier, offer, evaluation, canApply, taken }) => (
           <li key={offer.id} className="py-4 first:pt-0 last:pb-0">
             <div className="flex items-start justify-between gap-3">
               <div><p className="font-semibold">{carrier.name}</p><p className="text-sm text-muted">{offer.title} · up to {formatPay(offer.pay, offer.payUnit)}</p></div>
@@ -187,44 +193,12 @@ function OfferList({ title, driver, options, empty, unsaved, rejectable }: { tit
                   description={`Make sure the driver agreed to this carrier. ${carrier.name} gets the name, phone and email for ${CONTACT_DAYS} days, and other carriers stop seeing the profile.`}
                   action="Driver agreed, apply" onConfirm={() => apply.mutate({ driverId: driver.id, offerId: offer.id })}
                 />
-              ) : <p className="text-sm text-muted">{rejectable ? 'This offer is no longer open.' : `Applying needs a fit above ${DIRECT_APPLY_SCORE}%.`}</p>}
+              ) : <p className="text-sm text-muted">{taken ? 'Another recruiter already submitted this driver to this carrier.' : closed}</p>}
               {rejectable && <Button size="sm" disabled={reject.isPending} onClick={() => reject.mutate({ driverId: driver.id, carrierId: carrier.id })}>Reject</Button>}
             </div>
           </li>
         ))}
       </ul>
-    </Card>
-  )
-}
-
-function Submission({ detail: { driver, application } }: { detail: DriverDetail }) {
-  const move = useAction(moveSubmission)
-  const end = useAction(endSubmission, () => toast.success('Back in open to work. The carrier can no longer see this driver.'))
-  const { application: a, carrierName, offerTitle } = application!
-  return (
-    <Card title={carrierName} action={a.declined ? <Tag tone="red">Declined</Tag> : a.hiredOn ? <Tag tone="green">Hired {formatDay(a.hiredOn)}</Tag> : undefined}>
-      <Rows rows={[
-        { label: 'Offer', value: offerTitle }, { label: 'Applied on', value: formatDay(a.appliedOn) },
-        ...(a.hiredOn ? [] : [{ label: 'Contact shared until', value: formatDay(a.contactUntil) }]), { label: 'Last update by', value: a.updatedBy },
-      ]} />
-      {!a.declined && (
-        <>
-          <p className="mt-5 mb-2 text-sm font-medium">Hiring stage</p>
-          <div className="flex flex-wrap gap-2">
-            {stagesFor(driver.type!).map((label, stage) => <Pill key={label} selected={a.stage === stage} disabled={move.isPending} onClick={() => move.mutate({ driverId: driver.id, stage })}>{label}</Pill>)}
-          </div>
-        </>
-      )}
-      {!a.hiredOn && (
-        <div className="mt-5">
-          {a.declined ? <Button variant="primary" busy={end.isPending} onClick={() => end.mutate(driver.id)}>Return to open to work</Button> : (
-            <Confirm
-              trigger={<Button busy={end.isPending}>Driver withdrew</Button>} title="Withdraw this driver?" action="Withdraw"
-              description={`${carrierName} loses access to the profile and contact details. The driver returns to open to work.`} onConfirm={() => end.mutate(driver.id)}
-            />
-          )}
-        </div>
-      )}
     </Card>
   )
 }

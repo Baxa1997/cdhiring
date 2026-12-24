@@ -12,7 +12,7 @@ export function PrivacyPage() {
       <div className="grid gap-5 @3xl:grid-cols-3">
         <Card title="Visible on a match"><p className="text-sm text-muted">Driver ID, type, experience, states, CDL class, MVR, SAP and PSP, age, loads, miles, pay, routes and ready date.</p></Card>
         <Card title="Locked until the driver agrees"><p className="text-sm text-muted">Name, phone number and email. Contact details typed into notes are hidden too.</p></Card>
-        <Card title="How long access lasts"><p className="text-sm text-muted">Contact details are shared with your company only, for {CONTACT_DAYS} days, or until the driver withdraws. They stay available for drivers you hire.</p></Card>
+        <Card title="How long access lasts"><p className="text-sm text-muted">Contact details are shared with your company only, for {CONTACT_DAYS} days, or until the driver withdraws. The recruiter can extend this. They stay available for drivers you hire.</p></Card>
       </div>
       <Card title="Your company's access log">
         <QueryView query={log}>

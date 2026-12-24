@@ -1,19 +1,20 @@
-import { ChevronRight, CircleCheck, Megaphone, PhoneCall, Undo2, type LucideIcon } from 'lucide-react'
+import { ChevronRight, CircleCheck, Hourglass, Megaphone, PhoneCall, Undo2, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import type { DriverListItem, SubmissionItem } from '@/api/recruiter'
+import type { DriverListItem, Placement, SubmissionItem } from '@/api/recruiter'
 import { QueryView } from '@/components/query-view'
 import { Card, Empty, Rows, Stats } from '@/components/ui'
-import { followUp, stagesFor } from '@/domain/driver'
+import { contactAccess, followUp, stagesFor } from '@/domain/driver'
 import { STATUS_LABEL } from '@/domain/types'
 import { Page } from '@/layout/app-layout'
-import { isoDay } from '@/lib/date'
+import { formatDay, isoDay } from '@/lib/date'
 import { ImportLeads } from './import-leads'
-import { useDrivers, useSubmissions } from './queries'
+import { useDrivers, usePlacements, useSubmissions } from './queries'
 
 export function RecruiterHome() {
   const drivers = useDrivers()
   const submissions = useSubmissions()
+  const placements = usePlacements()
   const navigate = useNavigate()
   const [skipped, setSkipped] = useState(false)
   const firstRun = drivers.data?.length === 0 && !skipped
@@ -25,7 +26,7 @@ export function RecruiterHome() {
           <ImportLeads onDone={() => void navigate('/leads')} onSkip={() => setSkipped(true)} skipLabel="Skip" />
         </Card>
       ) : (
-        <QueryView query={drivers}>{(d) => <QueryView query={submissions}>{(s) => <Dashboard drivers={d} submissions={s} />}</QueryView>}</QueryView>
+        <QueryView query={drivers}>{(d) => <QueryView query={submissions}>{(s) => <QueryView query={placements}>{(p) => <Dashboard drivers={d} submissions={s} placements={p} />}</QueryView>}</QueryView>}</QueryView>
       )}
     </Page>
   )
@@ -33,7 +34,7 @@ export function RecruiterHome() {
 
 interface Todo { key: string; to: string; icon: LucideIcon; title: string; text: string }
 
-function Dashboard({ drivers, submissions }: { drivers: DriverListItem[]; submissions: SubmissionItem[] }) {
+function Dashboard({ drivers, submissions, placements }: { drivers: DriverListItem[]; submissions: SubmissionItem[]; placements: Placement[] }) {
   const today = isoDay()
   const name = (d: DriverListItem) => d.people.map((p) => p.name || d.id).join(' & ')
   const todos: Todo[] = [
@@ -41,6 +42,11 @@ function Dashboard({ drivers, submissions }: { drivers: DriverListItem[]; submis
       key: `i${d.id}`, to: `/drivers/${d.id}`, icon: Megaphone, title: name(d), text: `${d.interested} carrier${d.interested > 1 ? 's want' : ' wants'} this driver's contact details`,
     })),
     ...submissions.filter((s) => s.application.declined).map((s) => ({ key: `x${s.driver.id}`, to: '/submissions', icon: Undo2, title: s.driver.name, text: `Declined by ${s.carrierName}` })),
+    ...submissions.flatMap((s) => {
+      const access = contactAccess(s.application)
+      if (access !== 'soon' && access !== 'ended') return []
+      return [{ key: `c${s.driver.id}`, to: `/drivers/${s.driver.id}`, icon: Hourglass, title: s.driver.name, text: access === 'ended' ? `${s.carrierName} can no longer see the contact details` : `Contact access for ${s.carrierName} ends ${formatDay(s.application.contactUntil)}` }]
+    }),
     ...drivers.filter((d) => followUp(d, today) === 'due').map((d) => ({ key: `f${d.id}`, to: `/drivers/${d.id}`, icon: PhoneCall, title: name(d), text: `Follow-up call due (${STATUS_LABEL[d.status].toLowerCase()})` })),
   ]
   const active = submissions.filter((s) => !s.application.declined && !s.application.hiredOn)
@@ -50,7 +56,7 @@ function Dashboard({ drivers, submissions }: { drivers: DriverListItem[]; submis
         { label: 'New leads', value: drivers.filter((d) => d.status === 'new').length },
         { label: 'Open to work', value: drivers.filter((d) => d.status === 'open').length },
         { label: 'In hiring', value: active.length },
-        { label: 'Placements', value: submissions.filter((s) => s.application.hiredOn).length },
+        { label: 'Placements', value: placements.length },
       ]} />
       <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card title="Needs your attention">

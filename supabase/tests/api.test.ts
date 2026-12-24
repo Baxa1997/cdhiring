@@ -24,7 +24,7 @@ const seed = readFileSync(new URL('../seed.sql', import.meta.url), 'utf8')
 const ws = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`
 const offer = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const [RECRUITER, NORTHLINE, BLUE_MESA, HARBOR] = [0, 1, 2, 3].map(ws)
-const [MARCUS, DANA, ANDRE, VICTOR, MARIA, LUIS, TASHA] = ['9001', '9002', '9004', '9006', '9007', '9009', '9011'].map((n) => `DRV-${n}`)
+const [MARCUS, DANA, ANDRE, VICTOR, MARIA, LUIS, TASHA, MO] = ['9001', '9002', '9004', '9006', '9007', '9009', '9011', '9013'].map((n) => `DRV-${n}`)
 
 const demo = { email: 'demo@example.com', password: 'demo1234' }
 const matchIds = async (n: number) => (await carrier.getMatches(offer(n))).matches.map((m) => m.driver.id)
@@ -53,7 +53,7 @@ afterAll(async () => {
   await pg?.end()
 })
 beforeEach(async () => {
-  await db.query('begin; truncate app.calls, app.drivers, app.offers, app.interests, app.applications, app.partnerships, app.access_log; delete from app.workspaces where id::text like \'00000000-0000-4000-9000-%\'')
+  await db.query('begin; truncate app.calls, app.placements, app.past_submissions, app.drivers, app.offers, app.interests, app.applications, app.partnerships, app.access_log; delete from app.workspaces where id::text like \'00000000-0000-4000-9000-%\'')
   await db.query(`${seed}; commit`)
   if ((await auth.getMe())?.user.email !== demo.email) await auth.login(demo)
   setWorkspaceId(RECRUITER)
@@ -216,7 +216,7 @@ describe('from open to work to hired', () => {
   })
   it('returns a declined driver to open to work, hidden from that carrier', async () => {
     setWorkspaceId(NORTHLINE)
-    await carrier.declineDriver(TASHA)
+    await carrier.declineDriver({ driverId: TASHA, reason: 'Driving record. Two tickets.' })
     expect(await carrier.listPipeline()).toEqual([])
     setWorkspaceId(RECRUITER)
     await recruiter.endSubmission(TASHA)
@@ -240,6 +240,152 @@ describe('from open to work to hired', () => {
     expect((await recruiter.getDriver(DANA)).driver).toMatchObject({ status: 'no_answer', missedCalls: 1, lastMissedOn: isoDay() })
     await recruiter.recordMissedCall({ id: LUIS, status: 'voicemail' })
     expect((await recruiter.getDriver(LUIS)).driver.missedCalls).toBe(2)
+  })
+})
+
+describe('after the submission', () => {
+  const SECOND = { email: 'recruiter@test.example', password: 'password1' }
+  const hired = async () => (await recruiter.listPlacements()).filter((p) => !p.leftOn).map((p) => p.driverId)
+  const contacts = async (id: string) => (await carrier.listPipeline()).find((p) => p.driver.id === id)?.contacts
+  const openings = async (n: number) => (await db.query('select openings from app.offers where id = $1', [offer(n)])).rows[0].openings
+  /** Gives another recruiter a lead with the same phone number, written differently. */
+  const secondRecruiter = async () => {
+    await auth.login(SECOND)
+    const id = (await auth.getMe())!.workspace!.id
+    const { rows } = await db.query(
+      `insert into app.drivers (recruiter_id, type, people, profile, consent, status)
+       select $1, type, jsonb_set(jsonb_set(people, '{0,phone}', '"+1 901-555-0183"'), '{0,name}', '"A. Brooks"'), profile, true, 'open' from app.drivers where id = $2 returning id`, [id, ANDRE])
+    await db.query(`insert into app.partnerships values ($1, $2, 'active')`, [id, NORTHLINE])
+    setWorkspaceId(id)
+    return { id, copy: rows[0].id as string }
+  }
+
+  it('lets only the recruiter extend contact access', async () => {
+    await db.query(`update app.applications set contact_until = '2020-01-01' where driver_id = $1`, [TASHA])
+    setWorkspaceId(NORTHLINE)
+    expect(await contacts(TASHA)).toBeNull()
+    await expect(recruiter.extendContact(TASHA)).rejects.toThrow('recruiter workspace')
+    setWorkspaceId(RECRUITER)
+    await recruiter.extendContact(TASHA)
+    const { contactUntil } = (await recruiter.getDriver(TASHA)).application!.application
+    expect((await db.query(`select ($1::date - app.today()) as days`, [contactUntil])).rows[0].days).toBe(recruiter.CONTACT_DAYS)
+    setWorkspaceId(NORTHLINE)
+    expect(await contacts(TASHA)).toHaveLength(1)
+    await carrier.declineDriver({ driverId: TASHA, reason: 'Other' })
+    setWorkspaceId(RECRUITER)
+    await expect(recruiter.extendContact(TASHA)).rejects.toThrow('not in the hiring process')
+    await expect(recruiter.extendContact(ANDRE)).rejects.toThrow('not in the hiring process')
+  })
+  it('can submit again after a withdrawal or a rejection, but not after a decline', async () => {
+    await db.query('delete from app.partnerships')
+    await recruiter.applyToOffer({ driverId: ANDRE, offerId: offer(1) })
+    await recruiter.endSubmission(ANDRE)
+    setWorkspaceId(NORTHLINE)
+    expect(await matchIds(1)).not.toContain(ANDRE)
+    setWorkspaceId(RECRUITER)
+    const detail = await recruiter.getDriver(ANDRE)
+    expect(detail.rejected).toMatchObject([{ carrier: { id: NORTHLINE }, canApply: true, taken: false }])
+    expect(detail.past).toMatchObject([{ carrierName: 'Northline Freight', outcome: 'withdrawn', reason: '' }])
+    await recruiter.rejectInterest({ driverId: ANDRE, carrierId: BLUE_MESA })
+    expect((await recruiter.getDriver(ANDRE)).rejected).toHaveLength(2)
+
+    await recruiter.applyToOffer({ driverId: ANDRE, offerId: offer(1) })
+    setWorkspaceId(NORTHLINE)
+    await carrier.declineDriver({ driverId: ANDRE, reason: 'Position filled' })
+    setWorkspaceId(RECRUITER)
+    await recruiter.endSubmission(ANDRE)
+    expect((await recruiter.getDriver(ANDRE)).rejected.map((x) => x.carrier.id)).toEqual([BLUE_MESA])
+    await expect(recruiter.applyToOffer({ driverId: ANDRE, offerId: offer(1) })).rejects.toThrow('did not ask')
+  })
+  it('tells the recruiter why a carrier declined, and keeps the reason', async () => {
+    setWorkspaceId(NORTHLINE)
+    await expect(carrier.declineDriver({ driverId: TASHA, reason: ' ' })).rejects.toThrow('reason')
+    await carrier.declineDriver({ driverId: TASHA, reason: 'Driving record' })
+    setWorkspaceId(RECRUITER)
+    expect((await recruiter.listSubmissions()).find((s) => s.driver.id === TASHA)!.application).toMatchObject({ declined: true, declineReason: 'Driving record' })
+    await recruiter.endSubmission(TASHA)
+    expect((await recruiter.getDriver(TASHA)).past).toMatchObject([{ outcome: 'declined', reason: 'Driving record' }])
+  })
+  it('keeps the placement when the profile is deleted, without contact details', async () => {
+    await recruiter.moveSubmission({ driverId: TASHA, stage: 5 })
+    expect(await hired()).toEqual([TASHA, MO])
+    await recruiter.deleteDriver(TASHA)
+    expect((await recruiter.listPlacements())[0]).toMatchObject({ driverId: TASHA, driverName: 'Tasha Green', carrierName: 'Northline Freight', offerTitle: 'OTR dry van and reefer', leftOn: null, hasProfile: false })
+    expect(JSON.stringify((await db.query('select * from app.placements where driver_id = $1', [TASHA])).rows)).not.toMatch(/555|@/)
+    setWorkspaceId(NORTHLINE)
+    await expect(recruiter.listPlacements()).rejects.toThrow('recruiter workspace')
+  })
+  it('removes the placement when a hire was a mistake', async () => {
+    await recruiter.moveSubmission({ driverId: TASHA, stage: 5 })
+    await recruiter.moveSubmission({ driverId: TASHA, stage: 4 })
+    expect(await hired()).toEqual([MO])
+  })
+  it('gives back an opening only if the hire took one', async () => {
+    await db.query('update app.offers set openings = 0 where id = $1', [offer(1)])
+    await recruiter.moveSubmission({ driverId: TASHA, stage: 5 })
+    await recruiter.moveSubmission({ driverId: TASHA, stage: 4 })
+    expect(await openings(1)).toBe(0)
+  })
+  it('brings a driver who left the job back as a lead', async () => {
+    const { hiredOn } = (await recruiter.listPlacements()).find((p) => p.driverId === MO)!
+    await expect(recruiter.endPlacement({ driverId: MO, leftOn: '2020-01-01' })).rejects.toThrow('between the hire and today')
+    await expect(recruiter.endPlacement({ driverId: MO, leftOn: '2099-01-01' })).rejects.toThrow('between the hire and today')
+    await expect(recruiter.endPlacement({ driverId: TASHA, leftOn: isoDay() })).rejects.toThrow('not hired')
+    const before = await openings(4)
+    await recruiter.endPlacement({ driverId: MO, leftOn: hiredOn })
+    expect((await recruiter.listPlacements()).find((p) => p.driverId === MO)).toMatchObject({ hiredOn, leftOn: hiredOn, hasProfile: true })
+    const { driver, application, past } = await recruiter.getDriver(MO)
+    expect(driver).toMatchObject({ status: 'new', consent: false })
+    expect(application).toBeNull()
+    expect(past).toMatchObject([{ carrierName: 'Harbor Team Lines', outcome: 'left' }])
+    expect(await openings(4)).toBe(before)
+    await expect(recruiter.openToWork(MO)).rejects.toThrow('agree')
+    await edit(MO, (d) => { d.consent = true })
+    await recruiter.openToWork(MO)
+    setWorkspaceId(HARBOR)
+    expect(await carrier.listPipeline()).toEqual([])
+    expect(await matchIds(4)).not.toContain(MO)
+  })
+  it('can hire the same driver twice', async () => {
+    await recruiter.endPlacement({ driverId: MO, leftOn: isoDay() })
+    await db.query(`insert into app.partnerships values ($1, $2, 'active')`, [RECRUITER, HARBOR])
+    await edit(MO, (d) => { d.consent = true })
+    await recruiter.applyToOffer({ driverId: MO, offerId: offer(4) })
+    await recruiter.moveSubmission({ driverId: MO, stage: 5 })
+    expect((await recruiter.listPlacements()).filter((p) => p.driverId === MO).map((p) => !!p.leftOn)).toEqual([false, true])
+  })
+  it('keeps a driver with the recruiter who submitted first', async () => {
+    await recruiter.applyToOffer({ driverId: ANDRE, offerId: offer(1) })
+    const { id, copy } = await secondRecruiter()
+    expect((await recruiter.getDriver(copy)).dedicated).toMatchObject([{ carrier: { id: NORTHLINE }, canApply: false, taken: true }])
+    expect((await recruiter.getDriver(copy)).alerted).not.toContain('Northline Freight')
+    await expect(recruiter.applyToOffer({ driverId: copy, offerId: offer(1) })).rejects.toThrow('Another recruiter already submitted')
+
+    // Still so after the first submission is over, but not at other carriers.
+    await auth.login(demo)
+    setWorkspaceId(NORTHLINE)
+    expect(await matchIds(1)).not.toContain(copy)
+    await carrier.declineDriver({ driverId: ANDRE, reason: 'Position filled' })
+    setWorkspaceId(BLUE_MESA)
+    expect(await matchIds(3)).toContain(copy)
+    setWorkspaceId(RECRUITER)
+    await recruiter.endSubmission(ANDRE)
+    await auth.login(SECOND)
+    setWorkspaceId(id)
+    await expect(recruiter.applyToOffer({ driverId: copy, offerId: offer(1) })).rejects.toThrow('Another recruiter already submitted')
+
+    // The first recruiter gave the driver up.
+    await db.query('delete from app.drivers where id = $1', [ANDRE])
+    await recruiter.applyToOffer({ driverId: copy, offerId: offer(1) })
+    await recruiter.deleteDriver(copy)
+  })
+  it('refuses a phone number that another driver already has', async () => {
+    await expect(edit(DANA, (d) => { d.people[0].phone = '1 (901) 555.0183' })).rejects.toThrow('Andre Brooks (DRV-9004) already has this phone number')
+    await edit(DANA, (d) => { d.people[0].phone = '404-555-0167' })
+    await edit(DANA, (d) => { d.people[0].phone = '(404) 555-0199' })
+    // Two profiles that already share a number stay editable.
+    await db.query(`update app.drivers set people = jsonb_set(people, '{0,phone}', '"(901) 555-0183"') where id = $1`, [DANA])
+    await edit(DANA, (d) => { d.people[0].name = 'Dana O.' })
   })
 })
 

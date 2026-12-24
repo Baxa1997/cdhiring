@@ -6,11 +6,20 @@ import { endSubmission, moveSubmission } from '@/api/recruiter'
 import { HiringBoards, MoveHint } from '@/components/kanban'
 import { PhoneLink } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
-import { Button, Card, Empty } from '@/components/ui'
+import { Button, Card, Empty, Tag } from '@/components/ui'
+import { contactAccess } from '@/domain/driver'
+import type { Application } from '@/domain/types'
 import { Page, Toolbar } from '@/layout/app-layout'
+import { formatDay } from '@/lib/date'
 import { SearchBox } from './driver-table'
 import { useSubmissions } from './queries'
 import { matchesSearch } from './search'
+
+function ContactNote({ application: a }: { application: Application }) {
+  const access = contactAccess(a)
+  if (access !== 'soon' && access !== 'ended') return null
+  return <Tag tone="amber" className="mt-2">{access === 'ended' ? 'Contact access ended' : `Contact until ${formatDay(a.contactUntil)}`}</Tag>
+}
 
 export function SubmissionsPage() {
   const submissions = useSubmissions()
@@ -35,7 +44,10 @@ export function SubmissionsPage() {
                   <ul className="divide-y divide-line">
                     {declined.map((s) => (
                       <li key={s.driver.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                        <span><strong className="font-semibold">{s.driver.name}</strong> <span className="text-muted">{s.carrierName}, {s.offerTitle}</span></span>
+                        <div className="min-w-0 basis-60 grow">
+                          <p><Link to={`/drivers/${s.driver.id}`} className="font-semibold underline-offset-4 hover:underline">{s.driver.name}</Link> <span className="text-muted">{s.carrierName}, {s.offerTitle}</span></p>
+                          {s.application.declineReason && <p className="mt-0.5 text-sm break-words whitespace-pre-line">{s.application.declineReason}</p>}
+                        </div>
                         <Button size="sm" disabled={end.isPending} onClick={() => end.mutate(s.driver.id)}>Return to open to work</Button>
                       </li>
                     ))}
@@ -46,7 +58,7 @@ export function SubmissionsPage() {
                 onMove={(driverId, stage) => move.mutate({ driverId, stage })}
                 items={list.map((s) => ({
                   application: s.application, type: s.driver.type, id: s.driver.id, title: s.driver.name, subtitle: `${s.carrierName} · ${s.offerTitle}`,
-                  body: <p className="mt-1"><PhoneLink phone={s.driver.phone} /></p>,
+                  body: <><p className="mt-1"><PhoneLink phone={s.driver.phone} /></p><ContactNote application={s.application} /></>,
                   actions: <Link to={`/drivers/${s.driver.id}`} className="ml-auto inline-flex min-h-9 items-center px-2 font-semibold pointer-coarse:min-h-11 underline-offset-4 hover:underline">Open</Link>,
                 }))}
               />

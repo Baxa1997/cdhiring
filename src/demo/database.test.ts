@@ -1,5 +1,8 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { openDatabase } from './database'
+
+// Every test starts several databases, which takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 })
 
 const snapshot = async (db: Awaited<ReturnType<typeof openDatabase>>) =>
   (await db.query<{ data: { version: string; tables: Record<string, unknown[]> } }>('select demo.snapshot() as data')).rows[0].data

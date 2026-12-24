@@ -1,6 +1,7 @@
+import { usDay } from '@/lib/date'
 import {
   CDL_CLASSES, DRIVER_TYPES, ENDORSEMENTS, LOADS, PAY_UNITS, ROUTES, SAP_STATUSES, YES_NO,
-  type AnonymousDriver, type Driver, type DriverType, type Person, type Profile,
+  type AnonymousDriver, type Application, type Driver, type DriverType, type Person, type Profile,
 } from './types'
 
 export const typeInfo = (type: DriverType) => DRIVER_TYPES.find((t) => t.id === type)!
@@ -117,4 +118,11 @@ export function followUp(d: Pick<Driver, 'status' | 'missedCalls' | 'lastMissedO
   if (!['voicemail', 'not_interested', 'no_answer'].includes(d.status)) return 'none'
   if (d.missedCalls >= 2) return 'exhausted'
   return d.lastMissedOn && today > d.lastMissedOn ? 'due' : 'tomorrow'
+}
+
+/** What a carrier in the hiring process can still see. Null when no end date applies: hired or declined. */
+export function contactAccess(a: Pick<Application, 'contactUntil' | 'declined' | 'hiredOn'>, now = new Date()): 'ok' | 'soon' | 'ended' | null {
+  if (a.declined || a.hiredOn) return null
+  if (a.contactUntil < usDay(0, now)) return 'ended'
+  return a.contactUntil <= usDay(3, now) ? 'soon' : 'ok'
 }

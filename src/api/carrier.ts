@@ -39,12 +39,12 @@ export interface PipelineItem {
   driver: { id: string; coDriverId: string | null; type: DriverType }
   offerTitle: string
   recruiterName: string
-  /** Null once the access period is over, unless the driver was hired. */
+  /** Null once the access period is over, unless the driver was hired. The recruiter can extend it. */
   contacts: { name: string; phone: string; email: string }[] | null
 }
 export const listPipeline = () => callWorkspace<PipelineItem[]>('list_pipeline')
 export const movePipeline = ({ driverId, stage }: { driverId: string; stage: number }) => callWorkspace<void>('move_application', { p_driver: driverId, p_stage: stage })
-export const declineDriver = (driverId: string) => callWorkspace<void>('decline_driver', { p_driver: driverId })
+export const declineDriver = ({ driverId, reason }: { driverId: string; reason: string }) => callWorkspace<void>('decline_driver', { p_driver: driverId, p_reason: reason })
 
 export interface Partner { recruiterId: string; name: string; state: 'pending' | 'active' }
 export const listPartners = () => callWorkspace<Partner[]>('list_partners')

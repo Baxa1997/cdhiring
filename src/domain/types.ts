@@ -157,6 +157,8 @@ export interface Application {
   stage: number
   updatedBy: string
   declined: boolean
+  /** What the carrier told the recruiter. Empty unless declined. */
+  declineReason: string
   appliedOn: string
   contactUntil: string
   hiredOn: string | null

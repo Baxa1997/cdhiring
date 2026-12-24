@@ -79,8 +79,15 @@ insert into app.interests (driver_id, carrier_id, offer_id, state) values
   ('DRV-9005', pg_temp.ws(2), pg_temp.offer(3), 'interested');
 insert into app.applications (driver_id, carrier_id, offer_id, stage, updated_by, applied_on, contact_until, hired_on) values
   ('DRV-9011', pg_temp.ws(1), pg_temp.offer(1), 1, 'Northline Freight', current_date - 6, current_date + 8, null),
-  ('DRV-9012', pg_temp.ws(4), pg_temp.offer(5), 0, 'Roadway Recruiting', current_date - 6, current_date + 8, null),
+  ('DRV-9012', pg_temp.ws(4), pg_temp.offer(5), 0, 'Roadway Recruiting', current_date - 12, current_date + 2, null),
   ('DRV-9013', pg_temp.ws(3), pg_temp.offer(4), 5, 'Harbor Team Lines', current_date - 6, current_date + 8, current_date - 1);
+update app.applications set filled = true where hired_on is not null;
+-- One driver works there now, the other left and the profile is gone.
+insert into app.placements (recruiter_id, carrier_id, carrier_name, offer_title, driver_id, driver_name, driver_type, hired_on, left_on) values
+  (pg_temp.ws(0), pg_temp.ws(3), 'Harbor Team Lines', 'Amazon and dry van teams', 'DRV-9013', 'Mo Reed & Nina Reed', 'company_team', current_date - 1, null),
+  (pg_temp.ws(0), pg_temp.ws(6), 'Fresh Start Transport', 'Dry van, SAP drivers welcome', 'DRV-8990', 'Carl Jensen', 'company_solo', current_date - 160, current_date - 41);
+insert into app.past_submissions (driver_id, carrier_id, offer_title, applied_on, ended_on, outcome, reason) values
+  ('DRV-9005', pg_temp.ws(1), 'OTR dry van and reefer', current_date - 20, current_date - 15, 'declined', 'Position filled. Would like to hear from this driver again in spring.');
 insert into app.partnerships values (pg_temp.ws(0), pg_temp.ws(1), 'active'), (pg_temp.ws(0), pg_temp.ws(4), 'active'), (pg_temp.ws(0), pg_temp.ws(5), 'active');
 
 insert into app.calls (driver_id, user_id, at, outcome, note)
