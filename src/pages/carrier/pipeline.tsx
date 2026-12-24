@@ -25,12 +25,12 @@ export function PipelinePage() {
             <HiringBoards
               onMove={(driverId, stage) => move.mutate({ driverId, stage })}
               items={items.map(({ application, driver, offerTitle, recruiterName, contacts }) => ({
-                application, type: driver.type, id: driver.id,
+                application, type: driver.type, id: driver.id, locked: !!application.hiredOn,
                 title: contacts?.map((c) => c.name).join(' & ') ?? driverIds(driver), subtitle: `${offerTitle} · ${recruiterName}`,
                 body: contacts ? (
                   <div className="mt-1.5 space-y-1.5">
                     {contacts.map((c) => <p key={c.phone} className="break-words"><PhoneLink phone={c.phone} /><br />{c.email}</p>)}
-                    {!application.hiredOn && <p className="text-[13px] text-muted">Contact until {formatDay(application.contactUntil)}</p>}
+                    <p className="text-[13px] text-muted">{application.hiredOn ? `Hired by mistake? Only ${recruiterName} can undo it.` : `Contact until ${formatDay(application.contactUntil)}`}</p>
                   </div>
                 ) : <p className="mt-1.5 text-muted">Contact access has ended. {recruiterName} can extend it.</p>,
                 actions: !application.hiredOn && (

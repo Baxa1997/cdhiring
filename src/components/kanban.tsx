@@ -14,6 +14,8 @@ export interface KanbanItem {
   subtitle: string
   body?: ReactNode
   actions?: ReactNode
+  /** The stage can no longer be changed here. */
+  locked?: boolean
 }
 interface Props {
   items: KanbanItem[]
@@ -53,10 +55,10 @@ function Board({ title, stages, items, onMove }: Props & { title: string; stages
                   {cards.map((c) => (
                     <article
                       key={c.id}
-                      draggable
+                      draggable={!c.locked}
                       onDragStart={(e) => { e.dataTransfer.setData('text/plain', c.id); setDragging(c.id) }}
                       onDragEnd={() => { setDragging(null); setOver(null) }}
-                      className="cursor-grab rounded-xl border border-line bg-panel p-3 text-sm"
+                      className={cn('rounded-xl border border-line bg-panel p-3 text-sm', !c.locked && 'cursor-grab')}
                     >
                       <p className="font-semibold">{c.title}</p>
                       <DriverId>{c.id}</DriverId>
@@ -65,11 +67,13 @@ function Board({ title, stages, items, onMove }: Props & { title: string; stages
                       {c.application.hiredOn
                         ? <Tag tone="green" className="mt-2">Hired {formatDay(c.application.hiredOn)}</Tag>
                         : <p className="mt-1 text-[13px] text-muted">Updated by {c.application.updatedBy}</p>}
-                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                        <Button size="sm" className="w-9 px-0 pointer-coarse:w-11" disabled={s === 0} aria-label={`Move ${c.title} back`} onClick={() => onMove(c.id, s - 1)}><ChevronLeft className="size-4 rotate-90 @5xl:rotate-0" /></Button>
-                        <Button size="sm" className="w-9 px-0 pointer-coarse:w-11" disabled={s === stages.length - 1} aria-label={`Move ${c.title} forward`} onClick={() => onMove(c.id, s + 1)}><ChevronRight className="size-4 rotate-90 @5xl:rotate-0" /></Button>
-                        {c.actions}
-                      </div>
+                      {!c.locked && (
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                          <Button size="sm" className="w-9 px-0 pointer-coarse:w-11" disabled={s === 0} aria-label={`Move ${c.title} back`} onClick={() => onMove(c.id, s - 1)}><ChevronLeft className="size-4 rotate-90 @5xl:rotate-0" /></Button>
+                          <Button size="sm" className="w-9 px-0 pointer-coarse:w-11" disabled={s === stages.length - 1} aria-label={`Move ${c.title} forward`} onClick={() => onMove(c.id, s + 1)}><ChevronRight className="size-4 rotate-90 @5xl:rotate-0" /></Button>
+                          {c.actions}
+                        </div>
+                      )}
                     </article>
                   ))}
                 </div>
