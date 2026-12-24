@@ -28,7 +28,8 @@ export async function login({ email, password }: { email: string; password: stri
 }
 
 export interface SignupInput {
-  kind: Workspace['kind']
+  /** `member` joins a company that an administrator added them to. */
+  kind: Workspace['kind'] | 'member'
   name: string
   company: string
   email: string
@@ -60,6 +61,9 @@ export async function logout() {
 export async function switchWorkspace(id: string) {
   setWorkspaceId(id)
 }
+
+/** Corrects the numbers of a carrier that is not approved, and asks for a new check. */
+export const resubmitCompany = ({ usdot, mc }: { usdot: string; mc: string }) => callWorkspace<void>('resubmit_company', { p_usdot: usdot, p_mc: mc })
 
 export type WorkspacePatch = Pick<Workspace, 'name'> & Partial<Pick<CarrierWorkspace, 'base' | 'contact' | 'telegram' | 'whatsapp'>>
 export const updateWorkspace = (patch: WorkspacePatch) => callWorkspace<void>('update_workspace', { p_patch: patch })

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  BookUser, Building2, ChevronsLeft, ChevronsRight, ChevronsUpDown, ClipboardList, FileCheck2, Handshake, House, Kanban, LogOut, Megaphone, Settings, ShieldCheck, Sparkles, Truck, type LucideIcon,
+  BookUser, Building2, ChevronsLeft, ChevronsRight, ChevronsUpDown, ClipboardList, FileCheck2, Handshake, House, Kanban, LogOut, Megaphone, Settings, ShieldCheck, Sparkles, Truck, UserCog, type LucideIcon,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { NavLink } from 'react-router'
@@ -9,6 +9,7 @@ import { listCarriers, listDrivers } from '@/api/recruiter'
 import { iconButton, menu, menuItem } from '@/components/styles'
 import { Tag } from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { useWaiting } from '@/pages/admin/queries'
 import { useMe, useSessionActions } from './session'
 
 interface Item { to: string; label: string; icon: LucideIcon; badge?: string }
@@ -54,6 +55,7 @@ export function Sidebar({ floating, onToggle, onNavigate }: { floating?: boolean
   const recruiter = useRecruiterNav(isRecruiter)
   const carrier = useCarrierNav(!isRecruiter)
   const { items, status } = isRecruiter ? recruiter : carrier
+  const waiting = useWaiting(user.admin)
 
   const link = ({ to, label, icon: Icon, badge }: Item) => (
     <NavLink
@@ -124,6 +126,7 @@ export function Sidebar({ floating, onToggle, onNavigate }: { floating?: boolean
         {items.map(link)}
         <hr className="my-4 border-line" />
         {link({ to: '/settings', label: 'Settings', icon: Settings })}
+        {user.admin && link({ to: '/admin', label: 'Admin', icon: UserCog, badge: waiting ? `${waiting} new` : undefined })}
       </nav>
 
       <div className="-mx-2.5 border-t border-line px-3.5 py-4">

@@ -151,6 +151,8 @@ export interface CarrierWorkspace {
   telegram: string
   whatsapp: string
   lease: Lease | null
+  /** Why an administrator blocked the carrier. Null unless it is blocked. */
+  blockReason: string | null
 }
 export type Workspace = RecruiterWorkspace | CarrierWorkspace
 
@@ -180,4 +182,6 @@ export interface User {
   id: string
   name: string
   email: string
+  /** Runs the platform: approves carriers and adds people to companies. */
+  admin: boolean
 }

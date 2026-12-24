@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { Client } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import * as admin from '@/api/admin'
 import * as auth from '@/api/auth'
 import * as carrier from '@/api/carrier'
 import { call, isDemo, setWorkspaceId, supabase } from '@/api/client'
@@ -23,7 +24,7 @@ const seed = readFileSync(new URL('../seed.sql', import.meta.url), 'utf8')
 
 const ws = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`
 const offer = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, '0')}`
-const [RECRUITER, NORTHLINE, BLUE_MESA, HARBOR] = [0, 1, 2, 3].map(ws)
+const [RECRUITER, NORTHLINE, BLUE_MESA, HARBOR, LONE_PINE] = [0, 1, 2, 3, 7].map(ws)
 const [MARCUS, DANA, ANDRE, LENA, VICTOR, MARIA, LUIS, TASHA, MO] = ['9001', '9002', '9004', '9005', '9006', '9007', '9009', '9011', '9013'].map((n) => `DRV-${n}`)
 
 const demo = { email: 'demo@example.com', password: 'demo1234' }
@@ -544,6 +545,117 @@ describe('calls and notes', () => {
   it('deletes the history with the driver', async () => {
     await recruiter.deleteDriver(ANDRE)
     expect((await db.query('select count(*)::int as n from app.calls where driver_id = $1', [ANDRE])).rows[0].n).toBe(0)
+  })
+})
+
+describe('administration', () => {
+  const OTHER = { email: 'carrier@test.example', password: 'password1' }
+  const company = async (id: string) => (await admin.listCompanies()).find((c) => c.id === id)!
+  const people = async (id: string) => (await company(id)).people.map((p) => p.email)
+  const newUser = (email: string, confirmed: boolean) => db.query(
+    `insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data) values (gen_random_uuid(), 'authenticated', 'authenticated', $1, case when $2 then now() end, '{"name":"New","kind":"member","admin":true}')`, [email, confirmed])
+
+  it('is closed to everybody else, whatever they claim at sign-up', async () => {
+    expect((await auth.getMe())!.user.admin).toBe(true)
+    await db.query(`update auth.users set raw_user_meta_data = raw_user_meta_data || '{"admin":true}' where email = $1`, [OTHER.email])
+    await newUser('claims@test.example', true)
+    expect((await db.query('select count(*)::int as n from app.profiles where admin')).rows[0].n).toBe(1)
+    await auth.login(OTHER)
+    const me = (await auth.getMe())!
+    expect(me.user.admin).toBe(false)
+    const id = me.workspace!.id
+    for (const attempt of [
+      () => admin.listCompanies(), () => admin.approveCompany(id), () => admin.blockCompany({ id, reason: 'x' }),
+      () => admin.addPerson({ id: RECRUITER, email: OTHER.email }), () => admin.removePerson({ id: RECRUITER, email: demo.email }),
+    ]) await expect(attempt()).rejects.toThrow('Only an administrator')
+    await db.query(`delete from auth.users where email = 'claims@test.example'`)
+  })
+  it('lists companies without anything about their drivers', async () => {
+    const all = await admin.listCompanies()
+    expect(all.filter((c) => c.id.startsWith('00000000')).map((c) => c.state).sort()).toEqual([...Array(7).fill('approved'), 'waiting', 'waiting'])
+    expect(await company(RECRUITER)).toMatchObject({ kind: 'recruiter', people: [{ email: demo.email, name: 'Demo User' }, { name: 'Kim Park' }, { email: 'lee@roadway.example', name: null }] })
+    expect(await company(NORTHLINE)).toMatchObject({ inHiring: 1 })
+    expect(JSON.stringify(all)).not.toMatch(/tasha|andre|DRV-/i)
+  })
+  it('approves a carrier, which then appears for recruiters', async () => {
+    const listed = async () => (await recruiter.listCarriers()).some((c) => c.carrier.id === LONE_PINE)
+    expect(await listed()).toBe(false)
+    await admin.approveCompany(LONE_PINE)
+    expect(await listed()).toBe(true)
+    expect(await company(LONE_PINE)).toMatchObject({ state: 'approved', reviewedAt: expect.any(String) })
+    await expect(admin.approveCompany(RECRUITER)).rejects.toThrow('no longer exists')
+  })
+  it('blocks a carrier at once and sends its drivers back', async () => {
+    await recruiter.moveSubmission({ driverId: TASHA, stage: 2 })
+    await expect(admin.blockCompany({ id: NORTHLINE, reason: ' ' })).rejects.toThrow('Write a reason')
+    await admin.blockCompany({ id: NORTHLINE, reason: 'Wrong MC number' })
+    expect((await recruiter.getDriver(TASHA)).application!.application).toMatchObject({ declined: true, updatedBy: 'cdlhiring.ai', declineReason: expect.stringContaining('blocked') })
+    await recruiter.endSubmission(TASHA)
+    const andre = await recruiter.getDriver(ANDRE)
+    expect(andre.alerted).not.toContain('Northline Freight')
+    expect([...andre.interested, ...andre.dedicated].map((x) => x.carrier.id)).toEqual([BLUE_MESA])
+    expect(andre.questions).toEqual([])
+    await expect(recruiter.applyToOffer({ driverId: ANDRE, offerId: offer(1) })).rejects.toThrow('no longer open')
+    setWorkspaceId(NORTHLINE)
+    for (const attempt of [carrier.listPipeline, carrier.listOffers, () => carrier.getMatches(offer(1))]) await expect(attempt()).rejects.toThrow('not verified')
+    expect((await auth.getMe())!.workspace).toMatchObject({ verified: false, blockReason: 'Wrong MC number' })
+  })
+  it('keeps a finished hire when the carrier is blocked', async () => {
+    await admin.blockCompany({ id: HARBOR, reason: 'Fraud' })
+    expect((await recruiter.listPlacements())[0]).toMatchObject({ driverId: MO, leftOn: null })
+    expect((await recruiter.getDriver(MO)).application!.application.declined).toBe(false)
+    setWorkspaceId(HARBOR)
+    await expect(carrier.listPipeline()).rejects.toThrow('not verified')
+  })
+  it('lets a blocked carrier correct its numbers, but not approve itself', async () => {
+    await expect(auth.resubmitCompany({ usdot: '1', mc: '2' })).rejects.toThrow('no longer be changed')
+    setWorkspaceId(NORTHLINE)
+    await expect(auth.resubmitCompany({ usdot: '1', mc: '2' })).rejects.toThrow('no longer be changed')
+    await admin.blockCompany({ id: NORTHLINE, reason: 'Wrong MC number' })
+    await expect(auth.resubmitCompany({ usdot: '1', mc: 'MC-2' })).rejects.toThrow('required')
+    await auth.resubmitCompany({ usdot: '1', mc: '2' })
+    expect(await company(NORTHLINE)).toMatchObject({ state: 'waiting', mc: '2', blockReason: 'Wrong MC number' })
+    expect((await auth.getMe())!.workspace).toMatchObject({ verified: false, blockReason: null })
+    await expect(carrier.listOffers()).rejects.toThrow('not verified')
+    await admin.approveCompany(NORTHLINE)
+    expect(await company(NORTHLINE)).toMatchObject({ state: 'approved', blockReason: '' })
+    expect(await carrier.listOffers()).toHaveLength(2)
+  })
+  it('adds a colleague who has an account, and removes them again', async () => {
+    expect(await admin.addPerson({ id: RECRUITER, email: ` ${OTHER.email.toUpperCase()} ` })).toBe(true)
+    await auth.login(OTHER)
+    setWorkspaceId(RECRUITER)
+    expect((await auth.getMe())!.workspace!.id).toBe(RECRUITER)
+    expect((await recruiter.listDrivers()).length).toBeGreaterThan(0)
+    await auth.login(demo)
+    await admin.removePerson({ id: RECRUITER, email: OTHER.email })
+    await auth.login(OTHER)
+    setWorkspaceId(RECRUITER)
+    await expect(recruiter.listDrivers()).rejects.toThrow('not a member')
+  })
+  it('lets an invited colleague in only with a confirmed address', async () => {
+    const email = 'invited@test.example'
+    await expect(admin.addPerson({ id: RECRUITER, email: 'nonsense' })).rejects.toThrow('valid email')
+    expect(await admin.addPerson({ id: RECRUITER, email: 'Invited@Test.example' })).toBe(false)
+    expect(await admin.addPerson({ id: NORTHLINE, email })).toBe(false)
+    expect(await people(RECRUITER)).toContain(email)
+
+    const joined = async () => (await db.query('select m.workspace_id as id from app.members m join auth.users u on u.id = m.user_id where u.email = $1 order by 1', [email])).rows.map((r) => r.id)
+    await newUser(email, false)
+    expect(await joined()).toEqual([])
+    expect(await admin.addPerson({ id: RECRUITER, email })).toBe(false)
+    await db.query('update auth.users set email_confirmed_at = now() where email = $1', [email])
+    expect(await joined()).toEqual([RECRUITER, NORTHLINE])
+    expect((await company(RECRUITER)).people.filter((p) => p.email === email)).toEqual([{ email, name: 'New' }])
+    // Nothing is left that could let them in again later.
+    await admin.removePerson({ id: RECRUITER, email })
+    await db.query('update auth.users set email_confirmed_at = now() where email = $1', [email])
+    expect(await joined()).toEqual([NORTHLINE])
+    await db.query('delete from auth.users where email = $1', [email])
+  })
+  it('can take an invitation back', async () => {
+    await admin.removePerson({ id: RECRUITER, email: 'lee@roadway.example' })
+    expect(await people(RECRUITER)).toEqual([demo.email, 'kim@roadway.example'])
   })
 })
 

@@ -1,18 +1,13 @@
-import { Search } from 'lucide-react'
 import { Link } from 'react-router'
 import type { DriverListItem } from '@/api/recruiter'
 import { PhoneLink } from '@/components/phone'
-import { DriverId, Input, Tag } from '@/components/ui'
+import { SearchBox as AnySearchBox } from '@/components/search-box'
+import { DriverId, Tag } from '@/components/ui'
 import { driverIds, followUp, formatMonths, months, progress, typeInfo } from '@/domain/driver'
 import { cn } from '@/lib/cn'
 import { isoDay } from '@/lib/date'
 
-export const SearchBox = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-  <div className="relative w-full sm:w-72">
-    <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-    <Input type="search" enterKeyHint="search" autoComplete="off" aria-label="Search drivers" placeholder="Name, phone or driver ID" className="bg-panel pl-10" value={value} onChange={(e) => onChange(e.target.value)} />
-  </div>
-)
+export const SearchBox = (props: { value: string; onChange: (v: string) => void }) => <AnySearchBox label="Search drivers" placeholder="Name, phone or driver ID" {...props} />
 
 function NextStep({ d }: { d: DriverListItem }) {
   const follow = followUp(d, isoDay())

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { isDemo, isMisconfigured } from '@/api/client'
 import { AppLayout } from '@/layout/app-layout'
 import { useSession } from '@/layout/session'
+import { AdminPage } from '@/pages/admin/page'
 import { ForgotPasswordPage, LoadFailedPage, LoginPage, NewPasswordPage, NoWorkspacePage, NotConfiguredPage, SignupPage, VerificationPage } from '@/pages/auth'
 import { CarrierHome } from '@/pages/carrier/home'
 import { MatchesPage } from '@/pages/carrier/matches'
@@ -38,8 +39,10 @@ export function App() {
     )
   // The reset link signs the user in first, then lands here.
   if (location.pathname === '/new-password') return <NewPasswordPage />
-  if (!me.workspace) return <NoWorkspacePage />
-  if (me.workspace.kind === 'carrier' && !me.workspace.verified) return <VerificationPage />
+  if (!me.workspace || (me.workspace.kind === 'carrier' && !me.workspace.verified)) {
+    if (me.user.admin && location.pathname === '/admin') return <AdminPage standalone />
+    return me.workspace ? <VerificationPage key={me.workspace.id} /> : <NoWorkspacePage />
+  }
 
   return (
     // A new key per workspace drops all page state when the user switches.
@@ -66,6 +69,7 @@ export function App() {
           </>
         )}
         <Route path="settings" element={<SettingsPage />} />
+        {me.user.admin && <Route path="admin" element={<AdminPage />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

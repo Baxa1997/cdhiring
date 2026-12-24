@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getMe, logout, switchWorkspace, type Me } from '@/api/auth'
@@ -14,10 +14,20 @@ export function useMe(): Me & { workspace: Workspace } {
   return { ...me, workspace: me.workspace }
 }
 
-/**
- * Session changes drop all cached data in the same step that shows the new session,
- * so nothing carries over from one workspace to another.
- */
+/** All data belongs to the current workspace, so it goes in the same step that shows another one. */
+function show(client: QueryClient, me: Me | null) {
+  client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+  client.setQueryData(['me'], me)
+}
+
+/** An administrator can block a carrier or remove a person while they use the app. */
+export async function recheckAccess(client: QueryClient) {
+  const before = client.getQueryData<Me | null>(['me'])
+  const me = await getMe().catch(() => before)
+  const key = (m?: Me | null) => JSON.stringify(m?.workspace && [m.workspace.id, m.workspace.kind === 'carrier' && m.workspace.verified])
+  if (me !== undefined && key(me) !== key(before)) show(client, me)
+}
+
 export function useSessionActions() {
   const client = useQueryClient()
   const navigate = useNavigate()
@@ -28,8 +38,7 @@ export function useSessionActions() {
     },
     onSuccess: async (me: Me | null) => {
       await navigate(path)
-      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
-      client.setQueryData(['me'], me)
+      show(client, me)
     },
     onError: (e: Error) => toast.error(e.message),
   })

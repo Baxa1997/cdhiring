@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, Hourglass, Megaphone, MessageCircleQuestion, PhoneCall, Undo2, type LucideIcon } from 'lucide-react'
+import { ChevronRight, CircleCheck, Hourglass, Megaphone, MessageCircleQuestion, PhoneCall, Undo2, UserCog, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { DriverListItem, Placement, SubmissionItem } from '@/api/recruiter'
@@ -8,6 +8,8 @@ import { contactAccess, followUp, stagesFor } from '@/domain/driver'
 import { STATUS_LABEL } from '@/domain/types'
 import { Page } from '@/layout/app-layout'
 import { formatDay, isoDay } from '@/lib/date'
+import { useMe } from '@/layout/session'
+import { useWaiting } from '@/pages/admin/queries'
 import { ImportLeads } from './import-leads'
 import { useDrivers, usePlacements, useSubmissions } from './queries'
 
@@ -36,8 +38,10 @@ interface Todo { key: string; to: string; icon: LucideIcon; title: string; text:
 
 function Dashboard({ drivers, submissions, placements }: { drivers: DriverListItem[]; submissions: SubmissionItem[]; placements: Placement[] }) {
   const today = isoDay()
+  const waiting = useWaiting(useMe().user.admin)
   const name = (d: DriverListItem) => d.people.map((p) => p.name || d.id).join(' & ')
   const todos: Todo[] = [
+    ...(waiting ? [{ key: 'admin', to: '/admin', icon: UserCog, title: 'Admin', text: `${waiting} carrier${waiting > 1 ? 's wait' : ' waits'} for approval` }] : []),
     ...drivers.filter((d) => d.interested).map((d) => ({
       key: `i${d.id}`, to: `/drivers/${d.id}`, icon: Megaphone, title: name(d), text: `${d.interested} carrier${d.interested > 1 ? 's want' : ' wants'} this driver's contact details${d.questions ? `, ${d.questions} want${d.questions > 1 ? '' : 's'} more info` : ''}`,
     })),

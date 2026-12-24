@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Sign in with **Demo account → Fill in**. The workspace menu in the sidebar switches between the recruiter and six carriers, so you can play both sides. **Settings → Reset demo** puts the sample data back.
+Sign in with **Demo account → Fill in**. The workspace menu in the sidebar switches between the recruiter and six carriers, so you can play both sides. The demo account is also an administrator. **Settings → Reset demo** puts the sample data back.
 
 Without Supabase settings the app runs the real database code from `supabase/migrations` in a Postgres inside the browser ([PGlite](https://pglite.dev)). Data stays in that browser: other people and devices do not see it, and there are no emails. Do not enter real driver details.
 
@@ -47,8 +47,9 @@ In `.env.local` set the URL to `http://127.0.0.1:54321`, the key to the publisha
    ```
 
 3. In **Authentication → URL Configuration**, set the site URL to your address and add `https://YOUR-ADDRESS/**` as a redirect URL.
-4. In **Authentication**, set the minimum password length to 8 and connect your own SMTP server. The built-in one only sends a few emails per hour.
+4. In **Authentication**, keep **Confirm email** on: only a confirmed address lets a colleague into a company. Set the minimum password length to 8 and connect your own SMTP server. The built-in one only sends a few emails per hour.
 5. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` where you build the site, and leave `VITE_DEMO_LOGIN` off.
+6. Sign up, and make yourself an administrator as described under [Administration](#administration).
 
 `db push` does not load `supabase/seed.sql`. Keep it that way in production: it creates a login with a public password.
 
@@ -62,21 +63,17 @@ The values are built into the site, so redeploy after changing them. Vercel does
 
 ## Administration
 
-### Verify a carrier
-
-New carriers see nothing until you have checked their USDOT and MC numbers with FMCSA. Then run this in the SQL editor:
+Administrators have an **Admin** page. To make the first one, sign up in the app (with **Join my company** if you have no company there), then run this once in the SQL editor:
 
 ```sql
-select id, name, usdot, mc from app.workspaces where kind = 'carrier' and not verified;
-update app.workspaces set verified = true where id = 'ID-FROM-ABOVE';
+update app.profiles set admin = true where id = (select id from auth.users where email = 'you@example.com');
 ```
 
-### Add a colleague to a company
+- **Approve a carrier.** New carriers see nothing until you have compared their USDOT and MC numbers with FMCSA. The page links to the FMCSA record and warns when another company uses the same number. Call the phone number listed at FMCSA, not the one from the sign-up.
+- **Block a carrier.** It loses access at once and reads your reason. Drivers in hiring go back to their recruiters; finished placements stay. The carrier can correct its numbers, which puts it back in the queue.
+- **Add a colleague.** Enter the email address. Somebody with an account is in at once. Anybody else signs up with that address and **Join my company**, and is in as soon as the address is confirmed.
 
-```sql
-insert into app.members select u.id, w.id from auth.users u, app.workspaces w
-where u.email = 'colleague@example.com' and w.id = 'WORKSPACE-ID';
-```
+The app sends no emails about any of this, so tell people yourself. Administrators see companies and people here, but no drivers.
 
 ## Stack
 
@@ -107,4 +104,4 @@ Matching is rule-based (`app.evaluate` in `supabase/migrations`): must-haves wei
 
 ## Security
 
-Tables are in the `app` schema, which the API does not expose. The browser can only call the functions in `public`, and each one checks that the signed-in user belongs to the workspace. Carriers get drivers with name, phone and email blanked and contact details removed from notes, until the recruiter applies. Call notes (`app.calls`) never go to carriers, not even after applying. A new function in `public` has to start with such a check and revoke access from `anon`; `npm run test:db` fails if the second part is missing.
+Tables are in the `app` schema, which the API does not expose. The browser can only call the functions in `public`, and each one checks that the signed-in user belongs to the workspace, or is an administrator. Carriers get drivers with name, phone and email blanked and contact details removed from notes, until the recruiter applies. Call notes (`app.calls`) never go to carriers, not even after applying. A new function in `public` has to start with such a check and revoke access from `anon`; `npm run test:db` fails if the second part is missing.

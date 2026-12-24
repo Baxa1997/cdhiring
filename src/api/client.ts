@@ -24,11 +24,15 @@ export function setWorkspaceId(id: string | null) {
   else storage?.removeItem(WORKSPACE_KEY)
 }
 
+/** The database refused because of who asks: blocked, removed from the company, or not allowed. */
+export class AccessError extends Error {}
+
 export async function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.rpc(name, args)
   if (error) {
     // P0001 and 42501 carry our own messages. Anything else is a technical failure.
-    if (['P0001', '42501'].includes(error.code)) throw new Error(error.message)
+    if (error.code === '42501') throw new AccessError(error.message)
+    if (error.code === 'P0001') throw new Error(error.message)
     console.error(name, error)
     throw new Error('Something went wrong. Check your connection and try again.')
   }

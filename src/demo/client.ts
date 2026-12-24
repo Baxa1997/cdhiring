@@ -80,7 +80,7 @@ export const demoClient = {
     async signUp({ email, password, options }: { email: string; password: string; options: { data: object } }) {
       try {
         const { rows } = await (await database()).query<{ id: string }>(
-          `insert into auth.users (email, encrypted_password, raw_user_meta_data) values (lower($1), extensions.crypt($2, extensions.gen_salt('bf')), $3) returning id`,
+          `insert into auth.users (email, encrypted_password, raw_user_meta_data, email_confirmed_at) values (lower($1), extensions.crypt($2, extensions.gen_salt('bf')), $3, now()) returning id`,
           [email, password, options.data])
         await save()
         setUser(rows[0].id)
@@ -99,9 +99,9 @@ export const demoClient = {
   },
 }
 
-/** Demo only: does what the platform owner does by hand on Supabase. */
+/** Demo only: a new account cannot reach the admin page, so it may approve itself. */
 export async function approveDemoCarrier(workspaceId: string) {
-  await (await database()).query('update app.workspaces set verified = true where id = $1', [workspaceId])
+  await (await database()).query('update app.workspaces set verified = true, blocked = false where id = $1', [workspaceId])
   await save()
 }
 

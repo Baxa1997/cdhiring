@@ -2,21 +2,25 @@
 -- `supabase db push` does not run this file. Do not run it on a production project:
 -- it creates a login with a public password.
 
+create or replace function pg_temp.usr(n int) returns uuid language sql as $$ select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
+
+-- Only the demo account has a password. The others are there to be seen.
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
   confirmation_token, recovery_token, email_change, email_change_token_new)
-values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'demo@example.com',
-  extensions.crypt('demo1234', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"name":"Demo User"}', now(), now(), '', '', '', '')
+select '00000000-0000-0000-0000-000000000000', pg_temp.usr(n), 'authenticated', 'authenticated', email,
+  case when n = 1 then extensions.crypt('demo1234', extensions.gen_salt('bf')) else '' end, now(), '{"provider":"email","providers":["email"]}', jsonb_build_object('name', name), now(), now(), '', '', '', ''
+from (values (1, 'demo@example.com', 'Demo User'), (2, 'kim@roadway.example', 'Kim Park'), (3, 'riley@lone-pine.example', 'Riley Stone'), (4, 'office@northline-llc.example', 'J. Pike')) v(n, email, name)
 on conflict (id) do nothing;
 insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
 select id, id, id::text, 'email', jsonb_build_object('sub', id::text, 'email', email, 'email_verified', true), now(), now(), now()
-from auth.users where id = '00000000-0000-4000-8000-000000000001'
+from auth.users where id in (select pg_temp.usr(n) from generate_series(1, 4) n)
 on conflict do nothing;
-insert into app.profiles values ('00000000-0000-4000-8000-000000000001', 'Demo User') on conflict do nothing;
+update app.profiles set admin = true where id = pg_temp.usr(1);
 
 create or replace function pg_temp.ws(n int) returns uuid language sql as $$ select ('00000000-0000-4000-9000-' || lpad(n::text, 12, '0'))::uuid $$;
 create or replace function pg_temp.offer(n int) returns uuid language sql as $$ select ('00000000-0000-4000-a000-' || lpad(n::text, 12, '0'))::uuid $$;
 
-insert into app.workspaces (id, kind, name) values (pg_temp.ws(0), 'recruiter', 'Roadway Recruiting');
+insert into app.workspaces (id, kind, name, contact) values (pg_temp.ws(0), 'recruiter', 'Roadway Recruiting', '{"name":"Demo User","role":"","phone":"","email":"demo@example.com"}');
 insert into app.workspaces (id, kind, name, base, verified, usdot, mc, contact, telegram, whatsapp, lease)
 select pg_temp.ws(n), 'carrier', name, base, true, '000000' || n, '000' || n || n || n,
   jsonb_build_object('name', contact, 'role', role, 'phone', '(555) 555-01' || n || n, 'email', 'hiring@' || slug || '.example'),
@@ -31,7 +35,16 @@ from (values
     '{"weekly":390,"term":"18 months","note":"Lease-purchase on a flatbed tractor. Ownership after the last payment."}'),
   (6, 'Fresh Start Transport', 'fresh-start-transport', 'Columbus, OH', 'Sam Okafor', 'Second-chance hiring', null)
 ) v(n, name, slug, base, contact, role, lease);
-insert into app.members select '00000000-0000-4000-8000-000000000001', id from app.workspaces where id in (select pg_temp.ws(n) from generate_series(0, 6) n);
+-- Two carriers wait for approval. The second one uses Northline's USDOT number.
+insert into app.workspaces (id, kind, name, usdot, mc, contact, created_at)
+select pg_temp.ws(n), 'carrier', name, usdot, mc, jsonb_build_object('name', contact, 'role', '', 'phone', '', 'email', email), now() - ago::interval
+from (values
+  (7, 'Lone Pine Transport', '0000007', '000777', 'Riley Stone', 'riley@lone-pine.example', '5 hours'),
+  (8, 'Northline Freight LLC', '0000001', '000888', 'J. Pike', 'office@northline-llc.example', '1 day')
+) v(n, name, usdot, mc, contact, email, ago);
+insert into app.members select pg_temp.usr(1), id from app.workspaces where id in (select pg_temp.ws(n) from generate_series(0, 6) n);
+insert into app.members values (pg_temp.usr(2), pg_temp.ws(0)), (pg_temp.usr(3), pg_temp.ws(7)), (pg_temp.usr(4), pg_temp.ws(8));
+insert into app.invites (workspace_id, email) values (pg_temp.ws(0), 'lee@roadway.example');
 
 insert into app.offers (id, carrier_id, title, type, openings, terms)
 select pg_temp.offer(n), pg_temp.ws(w), title, t::app.driver_type, openings, app.default_terms(t::app.driver_type) || terms::jsonb
@@ -94,7 +107,7 @@ insert into app.past_submissions (driver_id, carrier_id, offer_title, applied_on
 insert into app.partnerships values (pg_temp.ws(0), pg_temp.ws(1), 'active'), (pg_temp.ws(0), pg_temp.ws(4), 'active'), (pg_temp.ws(0), pg_temp.ws(5), 'active');
 
 insert into app.calls (driver_id, user_id, at, outcome, note)
-select 'DRV-' || id, '00000000-0000-4000-8000-000000000001', now() - ago::interval, outcome, note
+select 'DRV-' || id, pg_temp.usr(1), now() - ago::interval, outcome, note
 from (values
   (9010, '3 days', 'voicemail', ''),
   (9004, '2 days 4 hours', null, 'Home every second weekend is a must. Asked how new the trucks are.'),

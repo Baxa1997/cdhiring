@@ -5,12 +5,14 @@ import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { login, requestPasswordReset, setPassword, signup } from '@/api/auth'
+import type { CarrierWorkspace } from '@/domain/types'
+import { login, requestPasswordReset, resubmitCompany, setPassword, signup } from '@/api/auth'
 import { isDemo } from '@/api/client'
 import { useAction } from '@/api/hooks'
 import { approveDemoCarrier } from '@/demo/client'
+import { buttonClass } from '@/components/styles'
 import { Button, Choice, Field, Input } from '@/components/ui'
-import { useMe, useSessionActions } from '@/layout/session'
+import { useSession, useSessionActions } from '@/layout/session'
 
 function AuthCard({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -58,26 +60,29 @@ export function LoginPage() {
   )
 }
 
+const numbers = { usdot: z.string().trim().regex(/^\d{1,8}$/, 'Enter digits only.'), mc: z.string().trim().regex(/^\d{1,8}$/, 'Enter digits only.') }
 const signupSchema = z
   .object({
-    kind: z.enum(['recruiter', 'carrier']),
+    kind: z.enum(['recruiter', 'carrier', 'member']),
     name: z.string().trim().min(1, 'Enter your name.'),
-    company: z.string().trim().min(1, 'Enter the company name.'),
+    company: z.string().trim(),
     email: z.email('Enter a valid email address.'),
     password: z.string().min(8, 'Use at least 8 characters.'),
-    usdot: z.string(),
-    mc: z.string(),
+    usdot: z.string().trim(),
+    mc: z.string().trim(),
   })
   .superRefine((v, ctx) => {
+    if (v.kind !== 'member' && !v.company) ctx.addIssue({ code: 'custom', path: ['company'], message: 'Enter the company name.' })
     if (v.kind !== 'carrier') return
-    for (const key of ['usdot', 'mc'] as const) if (!/^\d{1,8}$/.test(v[key])) ctx.addIssue({ code: 'custom', path: [key], message: 'Enter digits only.' })
+    for (const key of ['usdot', 'mc'] as const)
+      for (const { message } of numbers[key].safeParse(v[key]).error?.issues ?? []) ctx.addIssue({ code: 'custom', path: [key], message })
   })
 
 export function SignupPage() {
   const navigate = useNavigate()
   const { register, handleSubmit, setValue, control, formState: { errors } } = useForm({
     resolver: zodResolver(signupSchema),
-    defaultValues: { kind: 'recruiter' as 'recruiter' | 'carrier', name: '', company: '', email: '', password: '', usdot: '', mc: '' },
+    defaultValues: { kind: 'recruiter' as 'recruiter' | 'carrier' | 'member', name: '', company: '', email: '', password: '', usdot: '', mc: '' },
   })
   const kind = useWatch({ control, name: 'kind' })
   const create = useAction(signup, ({ confirmEmail }) => { if (!confirmEmail) void navigate('/') })
@@ -85,16 +90,16 @@ export function SignupPage() {
   return (
     <AuthCard title="Create an account" subtitle="Choose how you use cdlhiring.ai." footer={<>Already have an account? <Link className={textLink} to="/login">Sign in</Link></>}>
       <form noValidate className="space-y-4" onSubmit={handleSubmit((v) => create.mutate(v))}>
-        <Choice label="Account type" value={kind} onChange={(v) => setValue('kind', v)} options={[{ id: 'recruiter', label: 'I recruit drivers' }, { id: 'carrier', label: 'I am a carrier' }]} />
+        <Choice label="Account type" value={kind} onChange={(v) => setValue('kind', v)} options={[{ id: 'recruiter', label: 'I recruit drivers' }, { id: 'carrier', label: 'I am a carrier' }, { id: 'member', label: 'Join my company' }]} />
         <Field label="Full name" error={errors.name?.message}><Input autoComplete="name" {...register('name')} /></Field>
-        <Field label="Company" error={errors.company?.message}><Input autoComplete="organization" {...register('company')} /></Field>
+        {kind !== 'member' && <Field label="Company" error={errors.company?.message}><Input autoComplete="organization" {...register('company')} /></Field>}
         {kind === 'carrier' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="USDOT number" error={errors.usdot?.message}><Input inputMode="numeric" {...register('usdot')} /></Field>
             <Field label="MC number" error={errors.mc?.message}><Input inputMode="numeric" {...register('mc')} /></Field>
           </div>
         )}
-        <Field label="Work email" error={errors.email?.message}><Input type="email" autoComplete="email" {...register('email')} /></Field>
+        <Field label="Work email" error={errors.email?.message} hint={kind === 'member' ? 'The address your company was given access for.' : undefined}><Input type="email" autoComplete="email" {...register('email')} /></Field>
         <Field label="Password" error={errors.password?.message} hint={isDemo ? 'Demo: the account exists in this browser only. Do not use a real password.' : 'At least 8 characters.'}><Input type="password" autoComplete="new-password" {...register('password')} /></Field>
         <Button type="submit" variant="primary" className="w-full" busy={create.isPending}>{kind === 'carrier' ? 'Send for verification' : 'Create account'}</Button>
       </form>
@@ -138,19 +143,43 @@ const SignOut = () => {
   return <Button onClick={() => signOut.mutate(undefined)}>Sign out</Button>
 }
 
-export function VerificationPage() {
-  const { workspace } = useMe()
-  const approve = useAction(approveDemoCarrier)
+/** For people who wait for somebody else. An administrator gets to the admin page from here. */
+function WaitingActions({ children }: { children?: ReactNode }) {
+  const session = useSession()
   return (
-    <AuthCard title="Verification pending" subtitle={`We are checking the USDOT and MC numbers of ${workspace.name}. Driver profiles stay hidden until this is done.`}>
-      <div className="flex gap-2">
-        {isDemo && <Button variant="primary" busy={approve.isPending} onClick={() => approve.mutate(workspace.id)}>Demo: approve</Button>}
-        <SignOut />
-      </div>
+    <div className="flex flex-wrap gap-2">
+      {children}
+      {session.data?.user.admin && <Link className={buttonClass('primary')} to="/admin">Open admin page</Link>}
+      <Button busy={session.isFetching} onClick={() => void session.refetch()}>Check again</Button>
+      <SignOut />
+    </div>
+  )
+}
+
+export function VerificationPage() {
+  const { usdot, mc, name, id, blockReason } = useSession().data!.workspace as CarrierWorkspace
+  const approve = useAction(approveDemoCarrier)
+  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm({ resolver: zodResolver(z.object(numbers)), defaultValues: { usdot, mc } })
+  const send = useAction(resubmitCompany, (_, v) => { reset(v); toast.success('Sent. We will check the new numbers.') })
+  return (
+    <AuthCard
+      title={blockReason ? 'Access is blocked' : 'Verification pending'}
+      subtitle={blockReason ? `${name} cannot use cdlhiring.ai right now.` : `We are checking the USDOT and MC numbers of ${name}. Driver profiles stay hidden until this is done.`}
+    >
+      {blockReason && <p className="mb-5 rounded-xl bg-red-50 p-3 text-sm break-words whitespace-pre-line text-red-900">{blockReason}</p>}
+      <form noValidate className="mb-6 grid items-start gap-4 sm:grid-cols-2" onSubmit={handleSubmit((v) => send.mutate(v))}>
+        <Field label="USDOT number" error={errors.usdot?.message}><Input inputMode="numeric" {...register('usdot')} /></Field>
+        <Field label="MC number" error={errors.mc?.message}><Input inputMode="numeric" {...register('mc')} /></Field>
+        {isDirty && <Button type="submit" variant="primary" className="sm:col-span-2" busy={send.isPending}>Send corrected numbers</Button>}
+      </form>
+      <WaitingActions>{isDemo && <Button variant="primary" busy={approve.isPending} onClick={() => approve.mutate(id)}>Demo: approve</Button>}</WaitingActions>
     </AuthCard>
   )
 }
-export const NoWorkspacePage = () => <AuthCard title="No company yet" subtitle="Your account is not part of a company. Ask your administrator to add you."><SignOut /></AuthCard>
+export function NoWorkspacePage() {
+  const email = useSession().data?.user.email
+  return <AuthCard title="No company yet" subtitle={`Ask your company or cdlhiring.ai to give ${email} access. Then check again here.`}><WaitingActions /></AuthCard>
+}
 
 export const LoadFailedPage = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
   <AuthCard title="Could not load your account" subtitle={message}><div className="flex gap-2"><Button variant="primary" onClick={onRetry}>Try again</Button><SignOut /></div></AuthCard>
