@@ -16,14 +16,14 @@ interface Item { to: string; label: string; icon: LucideIcon; badge?: string }
 function useRecruiterNav(enabled: boolean): { items: Item[]; status: string } {
   const drivers = useQuery({ queryKey: ['drivers'], queryFn: listDrivers, enabled }).data ?? []
   const carriers = useQuery({ queryKey: ['carriers'], queryFn: listCarriers, enabled }).data ?? []
-  const interested = drivers.reduce((n, d) => n + d.interested, 0)
+  const waiting = drivers.reduce((n, d) => n + d.interested + d.questions, 0)
   const dedicated = carriers.filter((c) => c.partnership === 'active').length
   return {
     status: dedicated ? `${dedicated} dedicated carrier${dedicated > 1 ? 's' : ''}` : 'No dedicated carriers',
     items: [
       { to: '/', label: 'Home', icon: House },
       { to: '/leads', label: 'Leads', icon: ClipboardList },
-      { to: '/open-to-work', label: 'Open to work', icon: Megaphone, badge: interested ? `${interested} new` : undefined },
+      { to: '/open-to-work', label: 'Open to work', icon: Megaphone, badge: waiting ? `${waiting} new` : undefined },
       { to: '/submissions', label: 'Submissions', icon: Kanban },
       { to: '/placements', label: 'Placements', icon: FileCheck2 },
       { to: '/carriers', label: 'Carriers', icon: Building2 },
@@ -32,11 +32,12 @@ function useRecruiterNav(enabled: boolean): { items: Item[]; status: string } {
 }
 function useCarrierNav(enabled: boolean): { items: Item[]; status: string } {
   const s = useQuery({ queryKey: ['carrier-summary'], queryFn: getCarrierSummary, enabled }).data
+  const matches = s ? s.newMatches + s.newAnswers : 0
   return {
     status: s?.openPositions ? `${s.openPositions} open position${s.openPositions > 1 ? 's' : ''}` : 'No open positions',
     items: [
       { to: '/', label: 'Home', icon: House },
-      { to: '/matches', label: 'Matches', icon: Sparkles, badge: s?.newMatches ? `${s.newMatches} new` : undefined },
+      { to: '/matches', label: 'Matches', icon: Sparkles, badge: matches ? `${matches} new` : undefined },
       { to: '/offers', label: 'Offers', icon: BookUser },
       { to: '/pipeline', label: 'Hiring pipeline', icon: Kanban },
       { to: '/partners', label: 'Recruiters', icon: Handshake, badge: s?.partnerRequests ? `${s.partnerRequests} new` : undefined },

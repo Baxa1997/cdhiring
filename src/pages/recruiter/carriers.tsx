@@ -6,7 +6,7 @@ import { PhoneLink } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
 import { buttonClass } from '@/components/styles'
 import { BackToList, Button, Card, Rows, Tag } from '@/components/ui'
-import { formatMonths, formatPay, typeInfo } from '@/domain/driver'
+import { formatLease, formatMonths, formatPay, typeInfo } from '@/domain/driver'
 import type { Offer } from '@/domain/types'
 import { Page } from '@/layout/app-layout'
 import { cn } from '@/lib/cn'
@@ -37,7 +37,7 @@ export function CarriersPage() {
                     onClick={() => opened.open(c.carrier.id)}
                     className={cn('flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left', c === selected ? '@3xl:bg-active' : 'hover:bg-hover')}
                   >
-                    <span className="min-w-0"><span className="block truncate font-medium">{c.carrier.name}</span><span className="block text-sm text-muted">{c.offers.length} open offer{c.offers.length === 1 ? '' : 's'}</span></span>
+                    <span className="min-w-0"><span className="block truncate font-medium">{c.carrier.name}</span><span className="block text-sm text-muted">{c.offers.length} open offer{c.offers.length === 1 ? '' : 's'}{c.carrier.lease && ', lease'}</span></span>
                     <PartnerTag state={c.partnership} />
                   </button>
                 ))}
@@ -71,7 +71,6 @@ function CarrierDetail({ item: { carrier: c, offers, partnership } }: { item: Di
           { label: 'USDOT', value: c.usdot }, { label: 'MC number', value: c.mc },
           { label: 'Contact person', value: [c.contact.name, c.contact.role].filter(Boolean).join(', ') },
           { label: 'Phone', value: <PhoneLink phone={c.contact.phone} /> }, { label: 'Email', value: c.contact.email },
-          ...(c.lease ? [{ label: 'Lease offer', value: `$${c.lease.weekly} per week for ${c.lease.term}. ${c.lease.note}` }] : []),
         ]} />
         <div className="mt-5 flex flex-wrap gap-2">
           <a className={outside} href="https://safer.fmcsa.dot.gov/CompanySnapshot.aspx" target="_blank" rel="noreferrer">Check in FMCSA<ExternalLink className="size-3.5" aria-hidden /></a>
@@ -79,6 +78,12 @@ function CarrierDetail({ item: { carrier: c, offers, partnership } }: { item: Di
           {partnership === 'active' && c.whatsapp && <a className={outside} href={c.whatsapp} target="_blank" rel="noreferrer">WhatsApp group</a>}
         </div>
       </Card>
+      {c.lease && (
+        <Card title="Lease offer" action={<Tag>Owner operators</Tag>}>
+          <p className="font-medium">{formatLease(c.lease)}</p>
+          {c.lease.note && <p className="mt-1 break-words whitespace-pre-line text-muted">{c.lease.note}</p>}
+        </Card>
+      )}
       {offers.length > 0 && <div className="grid items-start gap-5 @6xl:grid-cols-2">{offers.map((o) => <OfferCard key={o.id} offer={o} />)}</div>}
       {!offers.length && <Card><p className="text-muted">This carrier has no open offers right now.</p></Card>}
     </>

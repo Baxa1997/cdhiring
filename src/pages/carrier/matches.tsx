@@ -14,6 +14,7 @@ import { Page, Toolbar } from '@/layout/app-layout'
 import { cn } from '@/lib/cn'
 import { useOpened } from '@/lib/navigation'
 import { useMatches, useOffers } from './queries'
+import { AskButton, MatchQuestions } from './questions'
 
 export function MatchesPage() {
   const offers = useOffers()
@@ -56,7 +57,10 @@ function OfferMatches({ offer }: { offer: Offer }) {
                       <button type="button" aria-pressed={m === selected} onClick={() => opened.open(m.driver.id)} className={cn('w-full rounded-xl px-3 py-3 text-left', m === selected ? 'bg-active' : 'hover:bg-hover')}>
                         <span className="flex items-center justify-between gap-2"><DriverId>{driverIds(m.driver)}</DriverId><span className="text-sm font-semibold">{m.evaluation.score}% fit</span></span>
                         <span className="mt-1 block text-sm">{matchLine(m.driver)}</span>
-                        {m.requested && <Tag tone="amber" className="mt-2">Contact requested</Tag>}
+                        <span className="mt-2 flex flex-wrap gap-1.5 empty:hidden">
+                          {m.requested && <Tag tone="amber">Contact requested</Tag>}
+                          {m.questions.some((q) => q.fresh) ? <Tag tone="green">New answer</Tag> : m.questions.some((q) => !q.answer) && <Tag>Question sent</Tag>}
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -87,9 +91,9 @@ function MatchDetail({ match: m, offer, onBack }: { match: Match; offer: Offer; 
   const answer = useAction(answerMatch, (_, { state }) => toast.success(state === 'interested' ? 'Request sent to the recruiter.' : 'Removed from your matches.'))
   const missed = m.evaluation.checks.filter((c) => !c.pass).map((c) => CHECK_LABEL[c.key].toLowerCase())
   return (
-    <div className="grid items-start gap-4 @3xl:gap-5 @7xl:grid-cols-[minmax(0,1fr)_380px] @7xl:grid-rows-[auto_1fr]">
+    <div className="grid items-start gap-4 @3xl:gap-5 @7xl:grid-cols-[minmax(0,1fr)_380px] @7xl:grid-rows-[auto_auto_1fr]">
       <div className="flex items-center justify-between gap-3 @3xl:hidden"><BackToList onClick={onBack}>All matches</BackToList><DriverId>{driverIds(m.driver)}</DriverId></div>
-      <Card className="@7xl:row-span-2" title={typeInfo(m.driver.type!).label} action={<Tag tone="green">{m.evaluation.score}% fit</Tag>}>
+      <Card className="@7xl:row-span-3" title={typeInfo(m.driver.type!).label} action={<Tag tone="green">{m.evaluation.score}% fit</Tag>}>
         <p className="mb-4">Meets every must-have.{missed.length ? ` Check before you call: ${missed.join(', ')}.` : ' Meets every preference too.'}</p>
         <ChecksTable evaluation={m.evaluation} driver={m.driver} offer={offer} />
       </Card>
@@ -98,9 +102,11 @@ function MatchDetail({ match: m, offer, onBack }: { match: Match; offer: Offer; 
         <p className="-mt-2 mb-4 flex items-center gap-2 text-muted"><Lock className="size-4 shrink-0" aria-hidden />{m.requested ? 'Waiting for the recruiter to confirm with the driver.' : 'Name, phone and email are locked until the driver agrees.'}</p>
         <div className="flex flex-wrap gap-2">
           {!m.requested && <Button variant="primary" className="grow @7xl:grow-0" busy={answer.isPending} onClick={() => answer.mutate({ driverId: m.driver.id, offerId: offer.id, state: 'interested' })}>Request contact</Button>}
+          {m.questions.every((q) => q.answer) && <AskButton className="grow @7xl:grow-0" driverId={m.driver.id} offerId={offer.id} />}
           <Button className="grow @7xl:grow-0" disabled={answer.isPending} onClick={() => answer.mutate({ driverId: m.driver.id, offerId: offer.id, state: 'passed' })}>Not a fit</Button>
         </div>
       </Card>
+      {m.questions.length > 0 && <MatchQuestions driverId={m.driver.id} list={m.questions} className="@max-7xl:row-start-2 @max-3xl:row-start-3" />}
       <Card title="Anonymous profile"><Rows rows={publicRows(m.driver)} /></Card>
     </div>
   )

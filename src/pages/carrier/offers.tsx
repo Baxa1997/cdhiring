@@ -14,10 +14,15 @@ import {
 } from '@/domain/types'
 import { ActionBar, Page, Toolbar } from '@/layout/app-layout'
 import { cn } from '@/lib/cn'
+import { useMe } from '@/layout/session'
+import { LeaseForm } from './lease'
 import { NewOffer } from './new-offer'
 import { useOffers } from './queries'
 
+const LEASE = 'lease'
+
 export function OffersPage() {
+  const { workspace } = useMe()
   const offers = useOffers()
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
@@ -26,12 +31,14 @@ export function OffersPage() {
     <Page title="Offers" actions={<Button size="sm" variant="primary" onClick={() => setAdding(true)}><Plus className="size-4" aria-hidden />New offer</Button>}>
       <QueryView query={offers}>
         {(all) => {
+          const lease = params.get('offer') === LEASE
           const offer = all.find((o) => o.id === params.get('offer')) ?? all[0]
-          if (!offer) return <Card><Empty icon={BookUser} title="No offers yet">Create one to start receiving matches.</Empty></Card>
           return (
             <>
-              <Toolbar><Tabs label="Offer" value={offer.id} onChange={select} items={all.map((o) => ({ id: o.id, label: isHiring(o) ? o.title : `${o.title} (not hiring)` }))} /></Toolbar>
-              <Editor key={offer.id} saved={offer} />
+              <Toolbar><Tabs label="Offer" value={lease ? LEASE : offer?.id ?? ''} onChange={select} items={[...all.map((o) => ({ id: o.id, label: isHiring(o) ? o.title : `${o.title} (not hiring)` })), { id: LEASE, label: 'Lease offer' }]} /></Toolbar>
+              {lease ? workspace.kind === 'carrier' && <LeaseForm key={workspace.id} lease={workspace.lease} />
+                : offer ? <Editor key={offer.id} saved={offer} />
+                  : <Card><Empty icon={BookUser} title="No offers yet">Create one to start receiving matches.</Empty></Card>}
             </>
           )
         }}

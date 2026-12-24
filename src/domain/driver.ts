@@ -1,7 +1,7 @@
 import { usDay } from '@/lib/date'
 import {
   CDL_CLASSES, DRIVER_TYPES, ENDORSEMENTS, LOADS, PAY_UNITS, ROUTES, SAP_STATUSES, YES_NO,
-  type AnonymousDriver, type Application, type Driver, type DriverType, type Person, type Profile,
+  type AnonymousDriver, type Application, type Driver, type DriverType, type Lease, type Person, type Profile,
 } from './types'
 
 export const typeInfo = (type: DriverType) => DRIVER_TYPES.find((t) => t.id === type)!
@@ -88,6 +88,7 @@ export function formatPay(pay: number | null, unit: string) {
   if (unit === '$ per week') return `$${pay.toLocaleString('en-US')} per week`
   return `$${pay.toFixed(2)} per mile`
 }
+export const formatLease = (l: Lease) => `$${l.weekly.toLocaleString('en-US')} per week, ${l.term}`
 export const driverIds = (d: Pick<Driver, 'id' | 'coDriverId'>) => (d.coDriverId ? `${d.id} + ${d.coDriverId}` : d.id)
 export const digits = (s: string) => s.replace(/\D/g, '')
 

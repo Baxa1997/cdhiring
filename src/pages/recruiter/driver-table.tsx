@@ -19,7 +19,12 @@ function NextStep({ d }: { d: DriverListItem }) {
   if (follow === 'due') return <Tag tone="amber">Call today</Tag>
   if (follow === 'tomorrow') return <Tag>Call tomorrow</Tag>
   if (follow === 'exhausted') return <Tag tone="red">No answer twice</Tag>
-  if (d.status === 'open') return d.interested ? <Tag tone="pink">{d.interested} interested</Tag> : <Tag>Waiting for carriers</Tag>
+  if (d.status === 'open') return d.interested || d.questions ? (
+    <span className="flex flex-wrap justify-end gap-1.5 @4xl:flex-col @4xl:items-start">
+      {d.interested > 0 && <Tag tone="pink">{d.interested} interested</Tag>}
+      {d.questions > 0 && <Tag tone="amber">{d.questions} question{d.questions > 1 ? 's' : ''}</Tag>}
+    </span>
+  ) : <Tag>Waiting for carriers</Tag>
   const { missing, total } = progress(d)
   if (!missing.length) return <Tag tone="green">Profile complete</Tag>
   return <Tag>{d.type ? `${total - missing.length} of ${total} filled` : 'Needs a call'}</Tag>

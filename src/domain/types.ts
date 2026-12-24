@@ -136,6 +136,9 @@ export interface RecruiterWorkspace {
   name: string
 }
 
+/** A truck the carrier leases to owner operators. */
+export interface Lease { weekly: number; term: string; note: string }
+
 export interface CarrierWorkspace {
   kind: 'carrier'
   id: string
@@ -147,7 +150,7 @@ export interface CarrierWorkspace {
   contact: { name: string; role: string; phone: string; email: string }
   telegram: string
   whatsapp: string
-  lease: { weekly: number; term: string; note: string } | null
+  lease: Lease | null
 }
 export type Workspace = RecruiterWorkspace | CarrierWorkspace
 
@@ -162,6 +165,15 @@ export interface Application {
   appliedOn: string
   contactUntil: string
   hiredOn: string | null
+}
+
+/** A carrier's question about an anonymous driver. */
+export interface Question {
+  id: string
+  question: string
+  askedAt: string
+  /** Without names and contact details: the database takes them out. */
+  answer: string | null
 }
 
 export interface User {

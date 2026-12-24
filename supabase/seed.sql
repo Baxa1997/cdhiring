@@ -77,6 +77,9 @@ insert into app.interests (driver_id, carrier_id, offer_id, state) values
   ('DRV-9004', pg_temp.ws(1), pg_temp.offer(1), 'interested'),
   ('DRV-9004', pg_temp.ws(2), pg_temp.offer(3), 'interested'),
   ('DRV-9005', pg_temp.ws(2), pg_temp.offer(3), 'interested');
+insert into app.questions (id, driver_id, carrier_id, offer_id, question, asked_at, answer) values
+  ('00000000-0000-4000-b000-000000000001', 'DRV-9004', pg_temp.ws(1), pg_temp.offer(1), 'Is this driver fine with the Northeast in winter?', now() - interval '3 hours', null),
+  ('00000000-0000-4000-b000-000000000002', 'DRV-9005', pg_temp.ws(2), pg_temp.offer(3), 'Any gap in the work history during the last 12 months?', now() - interval '1 day', 'No gap. The driver is still working and gives two weeks of notice.');
 insert into app.applications (driver_id, carrier_id, offer_id, stage, updated_by, applied_on, contact_until, hired_on) values
   ('DRV-9011', pg_temp.ws(1), pg_temp.offer(1), 1, 'Northline Freight', current_date - 6, current_date + 8, null),
   ('DRV-9012', pg_temp.ws(4), pg_temp.offer(5), 0, 'Roadway Recruiting', current_date - 12, current_date + 2, null),

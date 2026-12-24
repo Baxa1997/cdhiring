@@ -14,7 +14,7 @@ export function OpenToWorkPage() {
     <Page title="Open to work">
       <QueryView query={drivers}>
         {(all) => {
-          const open = all.filter((d) => d.status === 'open').sort((a, b) => b.interested - a.interested)
+          const open = all.filter((d) => d.status === 'open').sort((a, b) => b.interested + b.questions - a.interested - a.questions)
           const list = searchDrivers(open, q)
           return (
             <>

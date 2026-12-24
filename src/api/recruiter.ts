@@ -1,4 +1,4 @@
-import type { AnonymousDriver, Application, CarrierWorkspace, Driver, DriverType, Evaluation, MissedStatus, Offer } from '@/domain/types'
+import type { AnonymousDriver, Application, CarrierWorkspace, Driver, DriverType, Evaluation, MissedStatus, Offer, Question } from '@/domain/types'
 import { isoDay } from '@/lib/date'
 import type { LeadRow } from '@/lib/import'
 import { callWorkspace } from './client'
@@ -9,6 +9,8 @@ export const CONTACT_DAYS = 14
 export interface DriverListItem extends Driver {
   /** Carriers waiting for an answer about this driver. */
   interested: number
+  /** Questions from carriers without an answer. */
+  questions: number
 }
 export const listDrivers = () => callWorkspace<DriverListItem[]>('list_drivers')
 
@@ -19,6 +21,11 @@ export interface CarrierOption {
   canApply: boolean
   /** Another recruiter was first to submit this person to the carrier. */
   taken: boolean
+}
+export interface DriverQuestion extends Question {
+  carrierId: string
+  carrierName: string
+  offerTitle: string
 }
 /** A submission that is over. */
 export interface PastSubmission {
@@ -36,6 +43,8 @@ export interface DriverDetail {
   publicProfile: AnonymousDriver | null
   /** Carriers this open-to-work profile currently reaches. */
   alerted: string[]
+  /** Unanswered ones first. */
+  questions: DriverQuestion[]
   interested: CarrierOption[]
   /** Asked for the driver, but the recruiter said no or withdrew. Can still be applied to. */
   rejected: CarrierOption[]
@@ -76,6 +85,9 @@ export const listCalls = (driverId: string) => callWorkspace<CallEntry[]>('list_
 export const addNote = ({ driverId, note }: { driverId: string; note: string }) => callWorkspace<void>('add_note', { p_driver: driverId, p_note: note })
 /** An empty note removes the entry. A missed call stays in the history. */
 export const editNote = ({ id, note }: { id: number; note: string }) => callWorkspace<void>('edit_note', { p_call: id, p_note: note })
+
+/** Can be sent again to correct it. */
+export const answerQuestion = ({ id, answer }: { id: string; answer: string }) => callWorkspace<void>('answer_question', { p_question: id, p_answer: answer })
 
 /** Submits the driver to one carrier and unlocks contact details for that carrier only. */
 export const applyToOffer = ({ driverId, offerId }: { driverId: string; offerId: string }) => callWorkspace<void>('apply_to_offer', { p_driver: driverId, p_offer: offerId })

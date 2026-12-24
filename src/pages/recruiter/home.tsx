@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, Hourglass, Megaphone, PhoneCall, Undo2, type LucideIcon } from 'lucide-react'
+import { ChevronRight, CircleCheck, Hourglass, Megaphone, MessageCircleQuestion, PhoneCall, Undo2, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { DriverListItem, Placement, SubmissionItem } from '@/api/recruiter'
@@ -39,7 +39,10 @@ function Dashboard({ drivers, submissions, placements }: { drivers: DriverListIt
   const name = (d: DriverListItem) => d.people.map((p) => p.name || d.id).join(' & ')
   const todos: Todo[] = [
     ...drivers.filter((d) => d.interested).map((d) => ({
-      key: `i${d.id}`, to: `/drivers/${d.id}`, icon: Megaphone, title: name(d), text: `${d.interested} carrier${d.interested > 1 ? 's want' : ' wants'} this driver's contact details`,
+      key: `i${d.id}`, to: `/drivers/${d.id}`, icon: Megaphone, title: name(d), text: `${d.interested} carrier${d.interested > 1 ? 's want' : ' wants'} this driver's contact details${d.questions ? `, ${d.questions} want${d.questions > 1 ? '' : 's'} more info` : ''}`,
+    })),
+    ...drivers.filter((d) => d.questions && !d.interested).map((d) => ({
+      key: `q${d.id}`, to: `/drivers/${d.id}`, icon: MessageCircleQuestion, title: name(d), text: d.questions > 1 ? `${d.questions} carriers want more info` : '1 carrier wants more info',
     })),
     ...submissions.filter((s) => s.application.declined).map((s) => ({ key: `x${s.driver.id}`, to: '/submissions', icon: Undo2, title: s.driver.name, text: `Declined by ${s.carrierName}` })),
     ...submissions.flatMap((s) => {

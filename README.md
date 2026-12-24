@@ -86,9 +86,11 @@ React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query, React 
 
 1. **Lead.** The recruiter imports a sheet or adds a driver, then fills in the profile during the call. A missed call gets one follow-up on a later day; after a second miss the lead can only be deleted. Missed calls and notes stay in the driver's history.
 2. **Open to work.** Needs a complete profile and the driver's agreement. Carriers with an offer at 90% fit or better see it **without name, phone or email**.
-3. **Interest.** A carrier requests contact. The recruiter checks with the driver and applies, or rejects the carrier. The first recruiter to submit a driver to a carrier keeps that driver there, for as long as they keep the profile. Others are told so. Drivers are compared by phone number. Dedicated carriers can also be applied to directly, above 70% fit.
+3. **Interest.** A carrier can ask for more info first. The recruiter answers in the app, and the database takes names and contact details out of the answer. When the carrier is sure, it requests contact. The recruiter checks with the driver and applies, or rejects the carrier. The first recruiter to submit a driver to a carrier keeps that driver there, for as long as they keep the profile. Others are told so. Drivers are compared by phone number. Dedicated carriers can also be applied to directly, above 70% fit.
 4. **Hiring.** The carrier gets the contact details for 14 days, and the recruiter can extend that. Both sides move the driver through the stages. A carrier that declines has to give a reason. Reaching "Hired" fills one opening and creates a placement, which stays even when the driver's profile is deleted. Only the recruiter can undo a hire.
 5. **Leaving.** When a hired driver leaves the job, the recruiter ends the placement. The driver becomes a new lead again and has to agree once more before anything is shared.
+
+Carriers can also publish one lease offer (Offers, last tab). Recruiters see it in the carrier directory and next to that carrier's owner operator offers.
 
 Matching is rule-based (`app.evaluate` in `supabase/migrations`): must-haves weigh double, and missing one hides the driver. For teams, both drivers have to qualify.
 

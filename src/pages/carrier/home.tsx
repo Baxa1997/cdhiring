@@ -27,10 +27,11 @@ export function CarrierHome() {
             ]} />
             <Card title="Offers" action={<Link to="/offers" className="-my-3 py-3 text-sm font-semibold underline-offset-4 hover:underline">Edit offers</Link>}>
               <ul className="-mx-2">
-                {s.offers.map(({ offer, total, fresh }) => (
+                {s.offers.map(({ offer, total, fresh, answers }) => (
                   <li key={offer.id}>
                     <Link to={`/matches?offer=${offer.id}`} className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-hover">
                       <span className="min-w-0 flex-1"><strong className="block font-semibold">{offer.title}</strong><span className="block text-sm text-muted">{isHiring(offer) ? `${offer.openings} open, ${total} matching driver${total === 1 ? '' : 's'}` : 'Not hiring'}</span></span>
+                      {answers > 0 && <Tag tone="green">{answers} answer{answers > 1 ? 's' : ''}</Tag>}
                       {fresh > 0 && <Tag tone="pink">{fresh} new</Tag>}
                       <ChevronRight className="size-4 text-muted" aria-hidden />
                     </Link>

@@ -11,7 +11,7 @@ import { ChecksTable } from '@/components/checks-table'
 import { CallButton } from '@/components/phone'
 import { QueryView } from '@/components/query-view'
 import { Button, Card, Confirm, DriverId, Pill, Rows, Tabs, Tag } from '@/components/ui'
-import { driverIds, followUp, formatPay, progress, publicRows } from '@/domain/driver'
+import { driverIds, followUp, formatLease, formatPay, progress, publicRows, typeInfo } from '@/domain/driver'
 import { DIRECT_APPLY_SCORE, missedMusts } from '@/domain/matching'
 import { STATUS_LABEL, type Driver, type MissedStatus } from '@/domain/types'
 import { ActionBar, Page, Toolbar } from '@/layout/app-layout'
@@ -22,6 +22,7 @@ import { useGoBack } from '@/lib/navigation'
 import { Calls } from './calls'
 import { DriverForm } from './driver-form'
 import { useDriver } from './queries'
+import { Questions } from './questions'
 import { PastSubmissions, Submission } from './submission'
 
 const listPath = (d: Driver) => (d.status === 'open' ? '/open-to-work' : d.status === 'applied' ? '/submissions' : `/leads?tab=${d.status}`)
@@ -80,6 +81,8 @@ function Profile({ detail }: { detail: DriverDetail }) {
   /** Dedicated carriers are listed separately, whatever happened before. */
   const rejected = detail.rejected.filter((x) => !detail.dedicated.some((i) => i.offer.id === x.offer.id))
 
+  const asking = detail.questions.filter((q) => !q.answer).map((q) => q.carrierId)
+
   const callOutcome = (
     <Card title="Call outcome">
       {follow === 'due' && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Follow-up call due today. If there is no answer again, this lead is closed.</p>}
@@ -114,7 +117,7 @@ function Profile({ detail }: { detail: DriverDetail }) {
       <Toolbar className="@4xl:hidden">
         <Tabs
           label="Part of the profile" value={view} onChange={setView}
-          items={[{ id: 'profile', label: 'Profile' }, { id: 'next', label: application ? 'Hiring' : d.status === 'open' ? 'Carriers' : 'Call outcome', count: detail.interested.length || undefined }, { id: 'notes', label: 'Notes' }]}
+          items={[{ id: 'profile', label: 'Profile' }, { id: 'next', label: application ? 'Hiring' : d.status === 'open' ? 'Carriers' : 'Call outcome', count: detail.interested.length + asking.length || undefined }, { id: 'notes', label: 'Notes' }]}
         />
       </Toolbar>
       <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
@@ -127,11 +130,12 @@ function Profile({ detail }: { detail: DriverDetail }) {
         </div>
 
         <aside className={cn('space-y-4 sm:space-y-5', view === 'profile' && '@max-4xl:hidden')}>
-          <div className={cn(view !== 'next' && '@max-4xl:hidden')}>
+          <div className={cn('space-y-4 sm:space-y-5', view !== 'next' && '@max-4xl:hidden')}>
+            {detail.questions.length > 0 && <Questions list={detail.questions} />}
             {application ? <Submission detail={detail} /> : d.status !== 'open' && callOutcome}
             {d.status === 'open' && (
               <OfferList
-                title="Interested carriers" driver={d} options={detail.interested} unsaved={!!draft} rejectable closed="This offer is no longer open."
+                title="Interested carriers" driver={d} options={detail.interested} asking={asking} unsaved={!!draft} rejectable closed="This offer is no longer open."
                 empty={detail.alerted.length ? `Visible to ${detail.alerted.join(', ')}. Carriers that ask for contact details appear here.` : 'No carrier reaches a 90% fit yet.'}
               />
             )}
@@ -170,7 +174,7 @@ function Profile({ detail }: { detail: DriverDetail }) {
   )
 }
 
-function OfferList({ title, driver, options, empty, unsaved, rejectable, closed }: { title: string; driver: Driver; options: CarrierOption[]; empty: string; unsaved: boolean; rejectable?: boolean; /** Why applying is not possible. */ closed: string }) {
+function OfferList({ title, driver, options, asking = [], empty, unsaved, rejectable, closed }: { title: string; driver: Driver; options: CarrierOption[]; /** Carriers with an open question. */ asking?: string[]; empty: string; unsaved: boolean; rejectable?: boolean; /** Why applying is not possible. */ closed: string }) {
   const apply = useAction(applyToOffer, () => toast.success('Submitted. The carrier can see the contact details now.'))
   const reject = useAction(rejectInterest)
   return (
@@ -183,6 +187,8 @@ function OfferList({ title, driver, options, empty, unsaved, rejectable, closed 
               <div><p className="font-semibold">{carrier.name}</p><p className="text-sm text-muted">{offer.title} · up to {formatPay(offer.pay, offer.payUnit)}</p></div>
               <Tag tone={evaluation.eligible ? 'green' : 'neutral'}>{evaluation.score}% fit</Tag>
             </div>
+            {carrier.lease && typeInfo(driver.type!).owner && <p className="mt-1 text-sm text-muted">Lease: {formatLease(carrier.lease)}</p>}
+            {asking.includes(carrier.id) && <Tag tone="amber" className="mt-2">Wants more info</Tag>}
             {!evaluation.eligible && missedMusts(evaluation).length > 0 && <p className="mt-2 text-sm text-amber-800">Misses a must-have: {missedMusts(evaluation).join(', ').toLowerCase()}</p>}
             <details className="mt-2 text-sm"><summary className="w-fit py-1 font-medium text-muted hover:text-ink pointer-coarse:py-3">Compare requirements</summary><div className="mt-2"><ChecksTable evaluation={evaluation} driver={driver} offer={offer} /></div></details>
             <div className="mt-3 flex flex-wrap gap-2">

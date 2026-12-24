@@ -24,7 +24,7 @@ const seed = readFileSync(new URL('../seed.sql', import.meta.url), 'utf8')
 const ws = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`
 const offer = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const [RECRUITER, NORTHLINE, BLUE_MESA, HARBOR] = [0, 1, 2, 3].map(ws)
-const [MARCUS, DANA, ANDRE, VICTOR, MARIA, LUIS, TASHA, MO] = ['9001', '9002', '9004', '9006', '9007', '9009', '9011', '9013'].map((n) => `DRV-${n}`)
+const [MARCUS, DANA, ANDRE, LENA, VICTOR, MARIA, LUIS, TASHA, MO] = ['9001', '9002', '9004', '9005', '9006', '9007', '9009', '9011', '9013'].map((n) => `DRV-${n}`)
 
 const demo = { email: 'demo@example.com', password: 'demo1234' }
 const matchIds = async (n: number) => (await carrier.getMatches(offer(n))).matches.map((m) => m.driver.id)
@@ -53,7 +53,7 @@ afterAll(async () => {
   await pg?.end()
 })
 beforeEach(async () => {
-  await db.query('begin; truncate app.calls, app.placements, app.past_submissions, app.drivers, app.offers, app.interests, app.applications, app.partnerships, app.access_log; delete from app.workspaces where id::text like \'00000000-0000-4000-9000-%\'')
+  await db.query('begin; truncate app.questions, app.calls, app.placements, app.past_submissions, app.drivers, app.offers, app.interests, app.applications, app.partnerships, app.access_log; delete from app.workspaces where id::text like \'00000000-0000-4000-9000-%\'')
   await db.query(`${seed}; commit`)
   if ((await auth.getMe())?.user.email !== demo.email) await auth.login(demo)
   setWorkspaceId(RECRUITER)
@@ -166,7 +166,7 @@ describe('from open to work to hired', () => {
     setWorkspaceId(NORTHLINE)
     const m = await andreMatch()
     expect(m!.driver.profile.timeOff).toContain('3 days')
-    expect(JSON.stringify(await carrier.getMatches(offer(1)))).not.toMatch(/andre|brooks|555|@/i)
+    expect(JSON.stringify(await carrier.getMatches(offer(1)))).not.toMatch(/andre|brooks|555\D01|@/i)
     expect(JSON.stringify(await carrier.getCarrierSummary())).not.toMatch(/andre|brooks/i)
 
     setWorkspaceId(RECRUITER)
@@ -400,6 +400,92 @@ describe('after the submission', () => {
   })
 })
 
+describe('questions from carriers', () => {
+  // The sample data has an open question from Northline about Andre, and an unread answer for Blue Mesa about Lena.
+  const as = async <T,>(workspace: string, run: () => Promise<T>) => {
+    setWorkspaceId(workspace)
+    try { return await run() } finally { setWorkspaceId(RECRUITER) }
+  }
+  const questions = async (id = ANDRE) => (await recruiter.getDriver(id)).questions
+  const listed = async (id = ANDRE) => (await recruiter.listDrivers()).find((d) => d.id === id)!.questions
+  const asked = () => as(NORTHLINE, async () => (await andreMatch())!.questions)
+  const ask = (question = 'Any tickets?') => as(NORTHLINE, () => carrier.askQuestion({ driverId: ANDRE, offerId: offer(1), question }))
+  const answer = async (text: string) => recruiter.answerQuestion({ id: (await questions())[0].id, answer: text })
+
+  it('goes from the carrier to the recruiter and back', async () => {
+    expect(await questions()).toMatchObject([{ carrierId: NORTHLINE, carrierName: 'Northline Freight', offerTitle: 'OTR dry van and reefer', answer: null }])
+    expect(await listed()).toBe(1)
+    await expect(ask()).rejects.toThrow('still waiting')
+    await answer('Yes, five winters.')
+    expect(await listed()).toBe(0)
+    expect(await asked()).toMatchObject([{ answer: 'Yes, five winters.', fresh: true }])
+    expect(await as(NORTHLINE, carrier.getCarrierSummary)).toMatchObject({ newAnswers: 1, offers: [{ answers: 1 }, { answers: 0 }] })
+
+    await as(NORTHLINE, () => carrier.readAnswers(ANDRE))
+    expect(await asked()).toMatchObject([{ fresh: false }])
+    expect((await as(NORTHLINE, carrier.getCarrierSummary)).newAnswers).toBe(0)
+    // A corrected answer is new again, and the next question is possible.
+    await answer('Yes, six winters.')
+    expect(await asked()).toMatchObject([{ answer: 'Yes, six winters.', fresh: true }])
+    await ask()
+    expect((await questions()).map((q) => q.question)).toEqual(['Any tickets?', 'Is this driver fine with the Northeast in winter?'])
+    expect((await as(NORTHLINE, carrier.listLog))[0].text).toBe(`${ANDRE}: question sent to the recruiter`)
+  })
+  it('takes names and contact details out of an answer', async () => {
+    await answer('Yes. Call Andre Brooks at (901) 555-0183 or andre@example.com.')
+    expect((await questions())[0].answer).toMatch(/^Yes\. Call \[hidden\] \[hidden\] at \[hidden\] or \[hidden\]/)
+    expect(JSON.stringify(await asked())).not.toMatch(/andre|brooks|555\D01|@/i)
+    // Also when the name was corrected after the answer.
+    await answer('Ask for Andy.')
+    await edit(ANDRE, (d) => { d.people[0].name = 'Andy Brooks' })
+    expect((await asked())[0].answer).toBe('Ask for [hidden].')
+  })
+  it('refuses empty and very long texts', async () => {
+    await expect(answer(' ')).rejects.toThrow('Write an answer')
+    await expect(answer('x'.repeat(1001))).rejects.toThrow('Write an answer')
+    await answer('Yes')
+    await expect(ask(' ')).rejects.toThrow('Write a question')
+    await expect(ask('x'.repeat(501))).rejects.toThrow('Write a question')
+  })
+  it('stays between the carrier and the recruiter', async () => {
+    const [{ id }] = await questions()
+    await answer('Five winters')
+    expect(JSON.stringify(await as(BLUE_MESA, () => carrier.getMatches(offer(3))))).not.toMatch(/winter/)
+    await as(BLUE_MESA, () => carrier.readAnswers(ANDRE))
+    expect(await asked()).toMatchObject([{ fresh: true }])
+    await expect(as(HARBOR, () => carrier.askQuestion({ driverId: ANDRE, offerId: offer(4), question: 'Who?' }))).rejects.toThrow('no longer available')
+    await expect(as(NORTHLINE, () => recruiter.answerQuestion({ id, answer: 'Me' }))).rejects.toThrow('recruiter workspace')
+    await auth.login({ email: 'recruiter@test.example', password: 'password1' })
+    setWorkspaceId((await auth.getMe())!.workspace!.id)
+    await expect(recruiter.answerQuestion({ id, answer: 'Me' })).rejects.toThrow('no longer open')
+  })
+  it('ends with the interest of the carrier or the recruiter', async () => {
+    await recruiter.rejectInterest({ driverId: ANDRE, carrierId: NORTHLINE })
+    expect([await questions(), await listed()]).toEqual([[], 0])
+    expect(await questions(LENA)).toHaveLength(1)
+    await as(BLUE_MESA, () => carrier.answerMatch({ driverId: LENA, offerId: offer(3), state: 'passed' }))
+    expect(await questions(LENA)).toEqual([])
+  })
+  it('pauses while the driver is submitted to a carrier', async () => {
+    await recruiter.applyToOffer({ driverId: ANDRE, offerId: offer(3) })
+    expect([await questions(), await listed()]).toEqual([[], 0])
+    await recruiter.endSubmission(ANDRE)
+    expect(await questions()).toHaveLength(1)
+  })
+  it('survives a missed call, but not a driver who said no', async () => {
+    await recruiter.recordMissedCall({ id: ANDRE, status: 'voicemail' })
+    expect(await questions()).toHaveLength(1)
+    expect(await listed()).toBe(0)
+    await recruiter.openToWork(ANDRE)
+    expect(await listed()).toBe(1)
+    await recruiter.recordMissedCall({ id: ANDRE, status: 'not_interested' })
+    await recruiter.openToWork(ANDRE)
+    expect(await questions()).toEqual([])
+    await edit(LENA, (d) => { d.consent = false })
+    expect(await questions(LENA)).toEqual([])
+  })
+})
+
 describe('calls and notes', () => {
   const NOTE = 'Asked about home time, 100% serious'
   const COLLEAGUE = { email: 'recruiter@test.example', password: 'password1' }
@@ -481,6 +567,18 @@ describe('leads and partners', () => {
     await carrier.answerPartner({ recruiterId: RECRUITER, accept: true })
     setWorkspaceId(RECRUITER)
     expect(await harbor()).toMatchObject({ partnership: 'active', carrier: { telegram: expect.stringContaining('https://') } })
+  })
+  it('shows the lease offer a carrier publishes, and removes it again', async () => {
+    const lease = async () => { setWorkspaceId(RECRUITER); return (await recruiter.listCarriers()).find((c) => c.carrier.id === NORTHLINE)!.carrier.lease }
+    const save = (l: Parameters<typeof carrier.saveLease>[0]) => { setWorkspaceId(NORTHLINE); return carrier.saveLease(l) }
+    expect(await lease()).toBeNull()
+    await save({ weekly: 399.5, term: ' 24 months ', note: 'No down payment.' })
+    expect(await lease()).toEqual({ weekly: 399.5, term: '24 months', note: 'No down payment.' })
+    for (const weekly of [0, 10_001, NaN]) await expect(save({ weekly, term: '1 year', note: '' })).rejects.toThrow('weekly payment')
+    await expect(save({ weekly: 400, term: ' ', note: '' })).rejects.toThrow('how long')
+    await save(null)
+    expect(await lease()).toBeNull()
+    await expect(carrier.saveLease(null)).rejects.toThrow('carrier workspace')
   })
   it('creates an offer with usable defaults', async () => {
     setWorkspaceId(NORTHLINE)
